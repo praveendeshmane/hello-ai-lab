@@ -1,8 +1,11 @@
-"""Day 1: A simple, typed API and a health endpoint."""
+"""Day 2: Keep the Day 1 API and add the AI router."""
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="Hello AI API", version="0.1.0")
+from app.ai import router as ai_router
+
+app = FastAPI(title="Hello AI API", version="0.2.0")
+app.include_router(ai_router)
 
 
 class GreetingRequest(BaseModel):

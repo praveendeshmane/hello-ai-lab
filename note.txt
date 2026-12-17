@@ -1,0 +1,8 @@
+PS D:\AI\hello_ai> [math]::Round(
+>>   (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB,
+>>   2
+>> )
+15.75
+
+(.venv) D:\AI\hello_ai>ollama --version                            
+ollama version is 0.40.23  
