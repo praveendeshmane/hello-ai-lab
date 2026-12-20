@@ -6,3 +6,20 @@ PS D:\AI\hello_ai> [math]::Round(
 
 (.venv) D:\AI\hello_ai>ollama --version                            
 ollama version is 0.40.23  
+
+
+AI 
+
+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
+
+docker --version
+Docker version 29.1.4-rd, build 3c6914c
+(.venv) PS D:\AI\hello_ai> docker compose version
+Docker Compose version v5.0.1
+(.venv) PS D:\AI\hello_ai> docker info --format '{{.ServerVersion}}'
+
+failed to connect to the docker API at npipe:////./pipe/docker_engine; check if the path is correct and if the daemon is running: open //./pipe/docker_engine: The system cannot find the file specified.
+(.venv) PS D:\AI\hello_ai> docker info --format '{{.ServerVersion}}'
+
+failed to connect to the docker API at npipe:////./pipe/docker_engine; check if the path is correct and if the daemon is running: open //./pipe/docker_engine: The system cannot find the file specified.
+(.venv) PS D:\AI\hello_ai> 

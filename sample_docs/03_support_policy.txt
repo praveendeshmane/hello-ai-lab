@@ -1,0 +1,5 @@
+Aurora Fleet Demo fictional support guide.
+
+Severity S1 means the simulated service is unavailable. The support team sends an initial status update within 15 minutes. The next update is due every 30 minutes while investigation continues. If the recovery time is unknown, the message must explicitly say that the estimated recovery time is not yet available.
+
+Severity S2 means a partial functional degradation with an available workaround. The fictional support lead assigns an incident owner and tracks outstanding actions. The support team should distinguish observed symptoms from unconfirmed root causes. These practices and deadlines are invented teaching examples.

@@ -1,0 +1,5 @@
+Aurora Fleet Demo fictional release policy.
+
+All API releases require automated unit tests and a staging smoke test. Deployments are normally scheduled for Tuesday between 10:00 and 12:00 JST. If a smoke test fails, the release owner must stop the rollout and assess whether rollback is required. Production deployment requires recorded approval from the release owner.
+
+For the educational lab, the fictional Canary Pilot covers exactly 7 vehicles. The pilot remains under observation for 45 minutes before the release owner decides whether to expand the rollout. These numbers are sample data only, not recommendations for real production systems.

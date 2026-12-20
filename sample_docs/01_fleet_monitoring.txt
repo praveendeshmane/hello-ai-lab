@@ -1,0 +1,7 @@
+Aurora Fleet Demo is a fictional training company, not a real operational system.
+
+Fleet monitoring policy: The telemetry platform checks each vehicle heartbeat every 2 minutes. If no heartbeat arrives for 12 consecutive minutes, the system creates a HEARTBEAT_MISSING alert. The on-call engineer must acknowledge the alert within 20 minutes. The engineer should inspect device connectivity and recent gateway logs before escalating.
+
+Every alert records the vehicle reference, event category, last heartbeat timestamp, and current investigation status. All times in the lab are treated as UTC. The customer-facing status report should state impact and next planned update without assuming the root cause.
+
+This policy is invented solely for the Hello AI RAG lab.
