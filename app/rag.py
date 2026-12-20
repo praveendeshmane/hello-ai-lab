@@ -130,7 +130,7 @@ def retrieve(request: SearchRequest) -> SearchResult:
     )
 
 
-def ask(request: SearchRequest) -> AskResult:
+def ask(request: SearchRequest, prompt: ChatPromptTemplate | None = None) -> AskResult:
     result = retrieve(request)
     answer = NO_CONTEXT
     status = "no_context"
@@ -146,7 +146,7 @@ def ask(request: SearchRequest) -> AskResult:
             f"[{i}] {source.title} (chunk {source.chunk_index})\n{source.content}"
             for i, source in enumerate(result.sources, start=1)
         )
-        message = (RAG_PROMPT | model).invoke({"context": context, "question": request.question})
+        message = ((prompt if prompt is not None else RAG_PROMPT) | model).invoke({"context": context, "question": request.question})
         answer = StrOutputParser().invoke(message).strip()
         if not answer:
             raise ValueError("Empty generated answer")

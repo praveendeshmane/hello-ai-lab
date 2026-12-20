@@ -136,3 +136,20 @@ def database_status() -> dict[str, bool]:
     except Exception:
         pass
     return status
+
+
+def snapshot_chunks(max_rows: int = 500) -> list[dict[str, Any]]:
+    """Read a small, bounded snapshot of the same chunks and vectors for LlamaIndex."""
+    with pg_connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.id AS chunk_id, d.id AS document_id, d.title,
+                   c.chunk_index, c.content, c.embedding::text AS embedding
+            FROM document_chunks c JOIN documents d ON d.id = c.document_id
+            ORDER BY c.id LIMIT %s
+            """,
+            (max_rows + 1,),
+        ).fetchall()
+    if len(rows) > max_rows:
+        raise ValueError("LlamaIndex lab snapshot is limited to 500 chunks")
+    return rows

@@ -1,0 +1,2 @@
+# Optional separate load-testing environment; not necessary for the API server.
+locust>=2.40,<3

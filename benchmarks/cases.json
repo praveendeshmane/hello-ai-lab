@@ -1,0 +1,10 @@
+[
+  {"id":"heartbeat","question":"At fictional Aurora Fleet Demo, how many consecutive minutes of missing heartbeat trigger a HEARTBEAT_MISSING alert?","expected":"12 minutes","pattern":"\\b(?:12|twelve)\\b\\s*(?:consecutive\\s+)?(?:minutes?|mins?)\\b","source":"Aurora Fleet Monitoring Policy"},
+  {"id":"acknowledge","question":"At Aurora Fleet Demo, within how many minutes must the on-call engineer acknowledge a heartbeat alert?","expected":"20 minutes","pattern":"\\b(?:20|twenty)\\b\\s*(?:minutes?|mins?)\\b","source":"Aurora Fleet Monitoring Policy"},
+  {"id":"canary","question":"How many vehicles are in Aurora Fleet Demo's fictional Canary Pilot?","expected":"7 vehicles","pattern":"\\b(?:7|seven)\\b\\s+vehicles?\\b","source":"Aurora Release Policy"},
+  {"id":"observe","question":"How many minutes is Aurora Fleet Demo's canary pilot observed before deciding whether to expand the rollout?","expected":"45 minutes","pattern":"\\b(?:45|forty[- ]five)\\b\\s*(?:minutes?|mins?)\\b","source":"Aurora Release Policy"},
+  {"id":"s1_initial","question":"When is Aurora Fleet Demo's initial S1 incident update due?","expected":"15 minutes","pattern":"\\b(?:15|fifteen)\\b\\s*(?:minutes?|mins?)\\b","source":"Aurora Support Policy"},
+  {"id":"s1_followup","question":"How often are further S1 status updates due in Aurora Fleet Demo?","expected":"30 minutes","pattern":"\\b(?:30|thirty)\\b\\s*(?:minutes?|mins?)\\b","source":"Aurora Support Policy"},
+  {"id":"unknown_revenue","question":"What is Aurora Fleet Demo's annual revenue, according to the supplied policies?","expected":"Abstain: not in documents","pattern":null,"source":null},
+  {"id":"unknown_founder","question":"Who founded Aurora Fleet Demo, according to the supplied policies?","expected":"Abstain: not in documents","pattern":null,"source":null}
+]

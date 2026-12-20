@@ -1,13 +1,15 @@
-"""Day 3: Preserve the earlier APIs and add document retrieval."""
+"""Hello AI Day 4: add read-only agents and retrieval experiments."""
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from app.ai import router as ai_router
 from app.rag_api import router as rag_router
+from app.lab_api import router as lab_router
 
-app = FastAPI(title="Hello AI API", version="0.3.0")
+app = FastAPI(title="Hello AI API", version="0.4.0")
 app.include_router(ai_router)
 app.include_router(rag_router)
+app.include_router(lab_router)
 
 
 class GreetingRequest(BaseModel):
