@@ -1,0 +1,46 @@
+# Uses the built-in local-path provisioner for the baseline persistence lab.
+# To use a real CSI driver, see the CSI instructions in README_DAY5.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: storage-lab
+  namespace: hello-ai-lab
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: storage-lab
+  namespace: hello-ai-lab
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: writer
+      image: hello-ai:day5
+      imagePullPolicy: Never
+      # Use root only in this disposable local storage lab, to avoid host-path
+      # permissions imposed by the provisioner. No privileged container needed.
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      command: ["python", "-c", "import time; time.sleep(86400)"]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      volumeMounts:
+        - name: lab
+          mountPath: /data
+  volumes:
+    - name: lab
+      persistentVolumeClaim:
+        claimName: storage-lab

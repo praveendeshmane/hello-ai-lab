@@ -10,3 +10,5 @@ psycopg[binary]==3.3.10
 pymongo==4.20.3
 langchain==1.7.0
 llama-index-core==0.14.26
+
+PyYAML>=6,<7

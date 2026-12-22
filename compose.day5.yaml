@@ -1,0 +1,19 @@
+# Overlay: use with compose.day3.yaml to reuse existing databases and volumes.
+services:
+  api:
+    build: .
+    image: hello-ai:day5
+    environment:
+      ENABLE_OPENAI: "false"
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      POSTGRES_DSN: postgresql://hello_ai:hello_ai_local_only@postgres:5432/hello_ai
+      MONGO_URI: mongodb://hello_ai:hello_ai_local_only@mongo:27017/?authSource=admin
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy

@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-ai-config
+  namespace: hello-ai-lab
+data:
+  ENABLE_OPENAI: "false"
+  LANGSMITH_TRACING: "false"
+  LANGCHAIN_TRACING_V2: "false"
+  OLLAMA_BASE_URL: http://ollama:11434
+  OLLAMA_MODEL: llama3.2:1b
+  OLLAMA_AGENT_MODEL: qwen3:1.7b
+---
+# Known fictional credentials for this isolated local lab, never production.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hello-ai-local-db
+  namespace: hello-ai-lab
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: hello_ai_local_only
+  MONGO_PASSWORD: hello_ai_local_only
+  POSTGRES_DSN: postgresql://hello_ai:hello_ai_local_only@postgres:5432/hello_ai
+  MONGO_URI: mongodb://hello_ai:hello_ai_local_only@mongo:27017/?authSource=admin
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-ai
+  namespace: hello-ai-lab
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: hello-ai
+  template:
+    metadata:
+      labels:
+        app: hello-ai
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: api
+          image: hello-ai:day5
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: hello-ai-config
+          env:
+            - name: POSTGRES_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: hello-ai-local-db
+                  key: POSTGRES_DSN
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: hello-ai-local-db
+                  key: MONGO_URI
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 3
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-ai
+  namespace: hello-ai-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: hello-ai
+  ports:
+    - port: 80
+      targetPort: http

@@ -1,0 +1,38 @@
+# OPTIONAL: applies ONLY when a real driver with this class is installed.
+# The upstream CSI hostpath demo uses csi-hostpath-sc; not a production driver.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: csi-lab
+  namespace: hello-ai-lab
+spec:
+  storageClassName: csi-hostpath-sc
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: csi-lab
+  namespace: hello-ai-lab
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: writer
+      image: hello-ai:day5
+      imagePullPolicy: Never
+      securityContext:
+        runAsUser: 0
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      command: ["python", "-c", "import time; time.sleep(86400)"]
+      volumeMounts:
+        - name: lab
+          mountPath: /data
+  volumes:
+    - name: lab
+      persistentVolumeClaim:
+        claimName: csi-lab
