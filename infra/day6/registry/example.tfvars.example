@@ -1,0 +1,5 @@
+# Copy to terraform.tfvars, then replace the placeholders. Do not commit it.
+aws_region        = "ap-northeast-1"
+aws_account_id    = "REPLACE_WITH_12_DIGIT_ACCOUNT"
+github_repository = "YOUR_OWNER/YOUR_PRIVATE_REPO"
+repository_name   = "hello-ai-day6"

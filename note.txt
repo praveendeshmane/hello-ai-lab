@@ -8,10 +8,6 @@ PS D:\AI\hello_ai> [math]::Round(
 ollama version is 0.40.23  
 
 
-AI 
-
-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
-
 docker --version
 Docker version 29.1.4-rd, build 3c6914c
 (.venv) PS D:\AI\hello_ai> docker compose version
@@ -36,3 +32,22 @@ function klab {
 kubectl --context rancher-desktop -n hello-ai-lab exec deployment/ollama -- ollama pull llama3.2:1b
 
 kubectl --context rancher-desktop -n hello-ai-lab port-forward svc/hello-ai 8000:80 --address 127.0.0.1
+
+
+ollama
+https://ollama.com/download/windows
+
+AWS CLI
+install
+https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html#getting-started-install-instructions 
+msiexec.exe /i https://awscli.amazonaws.com/AWSCLIV2.msi
+
+terraform
+https://developer.hashicorp.com/terraform/install?utm_source=chatgpt.com
+AMD64 install
+
+AWS session manager
+https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html?utm_source=chatgpt.com
+
+DOWNLOAD 
+https://s3.amazonaws.com/session-manager-downloads/plugin/latest/windows/SessionManagerPluginSetup.exe

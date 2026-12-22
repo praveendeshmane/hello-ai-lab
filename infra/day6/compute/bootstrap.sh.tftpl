@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+# Best-effort backup guard: if cloud-init runs, the guest schedules termination.
+# The primary guard is manual terraform destroy and billing verification.
+shutdown -P +${lab_minutes} "Hello AI lab deadline" || true
+dnf install -y docker
+systemctl enable --now docker
+systemctl enable --now amazon-ssm-agent
+# IAM propagation can lag; retry authentication without logging credentials.
+for attempt in $(seq 1 12); do
+  if aws ecr get-login-password --region '${region}' | docker login --username AWS --password-stdin '${registry}'; then
+    break
+  fi
+  sleep 10
+done
+docker pull '${image_uri}'
+docker logout '${registry}'
+docker run -d --restart unless-stopped --name hello-ai \
+  -p 127.0.0.1:8000:8000 \
+  -e ENABLE_OPENAI=false \
+  -e LANGSMITH_TRACING=false \
+  -e LANGCHAIN_TRACING_V2=false \
+  '${image_uri}'

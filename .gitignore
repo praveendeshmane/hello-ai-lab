@@ -7,3 +7,16 @@ __pycache__/
 .pytest_cache/
 benchmarks/results/
 .venv-load/
+
+# Day 6 infrastructure: never commit state, plans, local settings or credentials.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+*.pem
+*.key
+# Commit Terraform's .terraform.lock.hcl after init.
