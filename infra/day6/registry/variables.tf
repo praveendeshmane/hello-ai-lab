@@ -1,6 +1,6 @@
 variable "aws_region" {
   type        = string
-  default     = "ap-northeast-1"
+  default     = "ap-south-1"
   description = "Confirm this region and its costs before applying."
 }
 

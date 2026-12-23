@@ -134,10 +134,10 @@ resource "aws_instance" "lab" {
   }
 
   user_data = templatefile("${path.module}/bootstrap.sh.tftpl", {
-    region       = var.aws_region
-    registry     = split("/", data.aws_ecr_repository.lab.repository_url)[0]
-    image_uri    = "${data.aws_ecr_repository.lab.repository_url}@${data.aws_ecr_image.release.id}"
-    lab_minutes  = var.lab_minutes
+    region      = var.aws_region
+    registry    = split("/", data.aws_ecr_repository.lab.repository_url)[0]
+    image_uri   = "${data.aws_ecr_repository.lab.repository_url}@${data.aws_ecr_image.release.id}"
+    lab_minutes = var.lab_minutes
   })
 
   depends_on = [

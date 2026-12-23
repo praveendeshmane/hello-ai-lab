@@ -51,3 +51,169 @@ https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-wor
 
 DOWNLOAD 
 https://s3.amazonaws.com/session-manager-downloads/plugin/latest/windows/SessionManagerPluginSetup.exe
+
+AWS CLI
+aws login --profile hello-ai
+aws sts get-caller-identity --profile hello-ai
+$env:AWS_PROFILE = "hello-ai"
+aws sts get-caller-identity
+
+aws iam list-open-id-connect-providers
+aws sts get-caller-identity --profile hello-ai --no-cli-pager
+
+aws iam create-open-id-connect-provider `
+  --url https://token.actions.githubusercontent.com `
+  --client-id-list sts.amazonaws.com `
+  --profile hello-ai `
+  --no-cli-pager
+
+$AccountId = aws sts get-caller-identity --profile hello-ai --query Account --output text
+
+aws iam get-open-id-connect-provider `
+  --open-id-connect-provider-arn "arn:aws:iam::${AccountId}:oidc-provider/token.actions.githubusercontent.com" `
+  --profile hello-ai `
+  --no-cli-pager
+
+$AccountId = aws sts get-caller-identity --profile hello-ai --query Account --output text
+
+$ProviderArn = "arn:aws:iam::${AccountId}:oidc-provider/token.actions.githubusercontent.com"
+
+aws iam get-open-id-connect-provider `
+  --open-id-connect-provider-arn $ProviderArn `
+  --profile hello-ai `
+  --query "{URL:Url,Audience:ClientIDList}" `
+  --no-cli-pager
+
+git remote -v
+git branch --show-current
+
+$repo = Invoke-RestMethod "https://api.github.com/repos/praveendeshmane/hello-ai-lab"
+
+$repo | Select-Object full_name,id,created_at,default_branch
+$repo.owner | Select-Object login,id
+
+aws ecr describe-repositories `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "repositories[].repositoryName" `
+  --no-cli-pager
+
+aws ecr create-repository `
+  --repository-name hello-ai-lab `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --image-tag-mutability IMMUTABLE `
+  --image-scanning-configuration scanOnPush=true `
+  --no-cli-pager
+
+aws ecr describe-repositories `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "repositories[].{Name:repositoryName,URI:repositoryUri}" `
+  --output table `
+  --no-cli-pager
+
+terraform "-chdir=infra/day6/registry" plan "-out=registry.tfplan"
+
+# check the available images 
+aws ecr describe-repositories `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "repositories[].repositoryName" `
+  --output table `
+  --no-cli-pager
+
+# get the image_digest
+aws ecr describe-images `
+  --repository-name hello-ai-day6 `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "imageDetails[].{Tags:imageTags,Digest:imageDigest,PushedAt:imagePushedAt}" `
+  --output json `
+  --no-cli-pager
+
+# output
+(.venv) PS D:\AI\hello_ai> aws ecr describe-images `
+>>   --repository-name hello-ai-day6 `
+>>   --region ap-south-1 `
+>>   --profile hello-ai `
+>>   --query "imageDetails[].{Tags:imageTags,Digest:imageDigest,PushedAt:imagePushedAt}" `
+>>   --output json `
+>>   --no-cli-pager
+[
+    {
+        "Tags": [
+            "git-892d08bb500efbc6ebce453f58f28a779788e60e-51215574697-1"
+        ],
+        "Digest": "sha256:e9d2c3c33208ba41a50f6f74866529034c48413228d453601a7bd706697424f8",
+        "PushedAt": "2026-12-23T10:11:37.186000+09:00"
+    }
+]
+(.venv) PS D:\AI\hello_ai> 
+
+#Get I am role
+aws iam get-role `
+  --role-name hello-ai-day6-github-publish `
+  --profile hello-ai `
+  --query "Role.AssumeRolePolicyDocument" `
+  --output json `
+  --no-cli-pager
+
+
+Test-Path ".\infra\day6\compute\compute.tfplan"
+
+terraform "-chdir=infra/day6/compute" apply "compute.tfplan"
+terraform "-chdir=infra/day6/compute" output
+
+# trouble shooting
+aws ec2 describe-availability-zones `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "AvailabilityZones[].ZoneName" `
+  --no-cli-pager
+
+aws ssm get-parameter `
+  --name "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64" `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "Parameter.Value" `
+  --output text `
+  --no-cli-pager
+
+# verify palnned resources
+terraform "-chdir=infra/day6/compute" show -no-color "compute.tfplan" |
+    Select-String "will be created|Plan:"
+
+# verify EC2 status
+
+$InstanceId = terraform "-chdir=infra/day6/compute" output -raw instance_id
+
+aws ec2 describe-instances `
+  --instance-ids $InstanceId `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "Reservations[].Instances[].{ID:InstanceId,State:State.Name,Type:InstanceType}" `
+  --output table `
+  --no-cli-pager
+
+aws ssm describe-instance-information `
+  --filters "Key=InstanceIds,Values=$InstanceId" `
+  --region ap-south-1 `
+  --profile hello-ai `
+  --query "InstanceInformationList[].{ID:InstanceId,Status:PingStatus}" `
+  --output table `
+  --no-cli-pager
+
+# Powershell
+$region = "ap-south-1"
+$env:AWS_PROFILE = "hello-ai"
+
+$instanceId = terraform "-chdir=infra/day6/compute" output -raw instance_id
+
+#
+Invoke-RestMethod http://localhost:8081/health
+
+destroy
+terraform "-chdir=infra/day6/compute" plan -destroy "-out=compute-destroy.tfplan"
+terraform "-chdir=infra/day6/compute" apply "compute-destroy.tfplan"
+terraform "-chdir=infra/day6/compute" state list

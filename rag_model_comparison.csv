@@ -1,0 +1,27 @@
+﻿"Model","Question","TopK","Answer","TotalSeconds","LoadSeconds","InputTokens","OutputTokens","Source"
+"llama3.2:1b","How many minutes without a vehicle heartbeat trigger an alert?","1","According to the excerpt, 12 consecutive minutes without a heartbeat trigger an alert.","15.83","3.76","202","17","Aurora Fleet Monitoring Policy"
+"qwen3:1.7b","How many minutes without a vehicle heartbeat trigger an alert?","1","According to the Fleet monitoring policy, if no heartbeat arrives for 12 consecutive minutes, the system creates a HEARTBEAT_MISSING alert. Therefore, the answer is 12 minutes. 
+
+Source: [1]","21.53","6.12","200","46","Aurora Fleet Monitoring Policy"
+"llama3.2:1b","After how many consecutive minutes without a heartbeat does the system create a HEARTBEAT_MISSING alert?","1","According to the excerpt, the system creates a HEARTBEAT_MISSING alert after 12 consecutive minutes without a heartbeat.","17.47","3.83","211","25","Aurora Fleet Monitoring Policy"
+"qwen3:1.7b","After how many consecutive minutes without a heartbeat does the system create a HEARTBEAT_MISSING alert?","1","The system creates a HEARTBEAT_MISSING alert after 12 consecutive minutes without a heartbeat [1].","15.29","5.08","209","23","Aurora Fleet Monitoring Policy"
+"llama3.2:1b","How many minutes without a vehicle heartbeat trigger an alert?","3","Based on the provided excerpts, the answer is 12 minutes without a vehicle heartbeat trigger an alert.
+
+According to the Fleet monitoring policy, if no heartbeat arrives for 12 consecutive minutes, the system creates a HEARTBEAT_MISSING alert.","35.28","11.14","352","49","Aurora Fleet Monitoring Policy"
+"qwen3:1.7b","How many minutes without a vehicle heartbeat trigger an alert?","3","According to the Aurora Fleet Monitoring Policy [1], if no heartbeat arrives for 12 consecutive minutes, the system creates a HEARTBEAT_MISSING alert.","23.26","5.05","352","33","Aurora Fleet Monitoring Policy"
+"llama3.2:1b","What is the annual salary of the Aurora Fleet CEO?","3","I don't know based on the provided documents.","20.22","3.3","363","11","Aurora Fleet Monitoring Policy"
+"qwen3:1.7b","What is the annual salary of the Aurora Fleet CEO?","3","I don't know based on the provided documents.","16.2","3.3","367","11","Aurora Fleet Monitoring Policy"
+"llama3.2:1b","What is the heartbeat checking frequency, missing heartbeat alert threshold, and engineer acknowledgement deadline?","1","Based on the provided excerpt, here are the answers to your question:
+
+1. Heartbeat checking frequency: 2 minutes [1]
+2. Missing heartbeat alert threshold: 12 consecutive minutes [1]
+3. Engineer acknowledgement deadline: 20 minutes [1]","21.88","2.68","208","54","Aurora Fleet Monitoring Policy"
+"qwen3:1.7b","What is the heartbeat checking frequency, missing heartbeat alert threshold, and engineer acknowledgement deadline?","1","The heartbeat checking frequency is every 2 minutes. The missing heartbeat alert threshold is 12 consecutive minutes. The engineer must acknowledge the alert within 20 minutes.  
+
+[1]","15.42","3.02","206","39","Aurora Fleet Monitoring Policy"
+"llama3.2:1b","What is the missing vehicle heartbeat alert threshold and when must the initial S1 support update be sent?","5","Based on the provided excerpts, the missing vehicle heartbeat alert threshold is 12 consecutive minutes, and the initial S1 support update must be sent within 15 minutes of the simulated service being unavailable.
+
+I don't know based on the provided documents.","32.11","3","503","50","Aurora Support Policy"
+"qwen3:1.7b","What is the missing vehicle heartbeat alert threshold and when must the initial S1 support update be sent?","5","The missing vehicle heartbeat alert threshold is 12 consecutive minutes. The initial S1 support update must be sent within 15 minutes. 
+
+Source: [2]","24.23","3.31","507","35","Aurora Support Policy"
