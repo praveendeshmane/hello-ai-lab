@@ -37,7 +37,7 @@ class Day6ConfigurationTests(unittest.TestCase):
         registry = read("infra/day6/registry/main.tf")
         self.assertIn('image_tag_mutability = "IMMUTABLE"', registry)
         self.assertRegex(registry, r"force_delete\s*=\s*false")
-        self.assertIn("repo:${var.github_repository}:ref:refs/heads/main", registry)
+        self.assertIn("repo:praveendeshmane@17041909/hello-ai-lab@1506846190:ref:refs/heads/main",registry,)
         self.assertNotIn("ecr:*", registry)
         self.assertNotIn('resource "aws_iam_openid_connect_provider"', registry)
 
