@@ -28,7 +28,7 @@ resource "aws_iam_role" "github_publish" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:praveendeshmane@17041909/hello-ai-lab@1506846190:ref:refs/heads/main"
         }
       }
     }]

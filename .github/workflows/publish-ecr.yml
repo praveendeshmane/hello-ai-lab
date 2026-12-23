@@ -43,7 +43,7 @@ jobs:
           docker build --platform linux/amd64 -t hello-ai:release .
           bash scripts/smoke_container_day6.sh hello-ai:release
       - name: Assume restricted AWS role via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
