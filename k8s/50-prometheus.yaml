@@ -1,0 +1,129 @@
+# Optional local-only monitoring. Headless DNS gives individual Pod targets.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-ai-metrics
+  namespace: hello-ai-lab
+spec:
+  clusterIP: None
+  selector:
+    app: hello-ai
+  ports:
+    - name: metrics
+      port: 8000
+      targetPort: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-ai-prometheus
+  namespace: hello-ai-lab
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    rule_files: ["/etc/prometheus/rules.yml"]
+    scrape_configs:
+      - job_name: hello-ai
+        metrics_path: /metrics
+        dns_sd_configs:
+          - names: [hello-ai-metrics.hello-ai-lab.svc.cluster.local]
+            type: A
+            port: 8000
+            refresh_interval: 15s
+  rules.yml: |
+    groups:
+      - name: hello-ai-lab
+        rules:
+          - alert: HelloAIEndpointUnavailable
+            expr: absent(up{job="hello-ai"} == 1)
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: No healthy API metrics target
+          - alert: HelloAIHighServerErrorRate
+            expr: (sum(rate(hello_ai_http_requests_total{job="hello-ai",status_class="5xx"}[2m])) / sum(rate(hello_ai_http_requests_total{job="hello-ai"}[2m]))) > 0.05
+            for: 1m
+            labels:
+              severity: warning
+            annotations:
+              summary: API server error ratio above 5 percent
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-ai-prometheus
+  namespace: hello-ai-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello-ai-prometheus
+  template:
+    metadata:
+      labels:
+        app: hello-ai-prometheus
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 65534
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.13.7
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=1h
+            - --storage.tsdb.retention.size=128MB
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+              readOnly: true
+            - name: tsdb
+              mountPath: /prometheus
+      volumes:
+        - name: config
+          configMap:
+            name: hello-ai-prometheus
+        - name: tsdb
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-ai-prometheus
+  namespace: hello-ai-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: hello-ai-prometheus
+  ports:
+    - port: 9090
+      targetPort: http

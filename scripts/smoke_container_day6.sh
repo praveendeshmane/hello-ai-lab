@@ -31,6 +31,10 @@ def get(path):
 assert get("/")["message"] == "Hello World from Recursive AI Lab!"
 assert get("/health/live")["status"] == "alive"
 assert get("/health/ready")["status"] == "ready"
-assert get("/api/v1/runtime")["version"] == "0.5.0"
+assert get("/api/v1/runtime")["version"] == "0.7.0"
+with opener.open(base + "/metrics", timeout=5) as response:
+    assert b"hello_ai_http_requests_total" in response.read()
+with opener.open(base + "/", timeout=5) as response:
+    assert response.headers.get("X-Request-ID")
 print("Container HTTP smoke: PASS (API only)")
 PY

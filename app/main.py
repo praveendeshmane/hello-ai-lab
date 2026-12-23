@@ -1,19 +1,23 @@
-"""Hello AI Day 5: container and Kubernetes health endpoints."""
+"""Hello AI Day 7: health, logs and metrics."""
 import socket
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, Field
 
 from app.ai import router as ai_router
 from app.rag_api import router as rag_router
 from app.lab_api import router as lab_router
+from app.observability import Telemetry, RequestTelemetryMiddleware
 
-app = FastAPI(title="Hello AI API", version="0.5.0")
+app = FastAPI(title="Hello AI API", version="0.7.0")
 app.include_router(ai_router)
 app.include_router(rag_router)
 app.include_router(lab_router)
+telemetry = Telemetry()
+app.add_middleware(RequestTelemetryMiddleware, telemetry=telemetry)
 
 
 class GreetingRequest(BaseModel):
@@ -68,3 +72,9 @@ def ready():
 @app.get("/api/v1/runtime")
 def runtime():
     return {"instance": socket.gethostname(), "version": app.version}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    """Prometheus exposition; keep internal to the learning environment."""
+    return Response(content=telemetry.render(), media_type=CONTENT_TYPE_LATEST)

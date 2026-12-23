@@ -38,7 +38,7 @@ class Day5Tests(unittest.TestCase):
 
     def test_runtime_identity(self):
         with patch("app.main.socket.gethostname", return_value="pod-test"):
-            self.assertEqual(self.client.get("/api/v1/runtime").json(), {"instance": "pod-test", "version": "0.5.0"})
+            self.assertEqual(self.client.get("/api/v1/runtime").json(), {"instance": "pod-test", "version": app.version})
 
     def test_every_manifest_is_namespaced(self):
         for path in (ROOT / "k8s").glob("*.yaml"):

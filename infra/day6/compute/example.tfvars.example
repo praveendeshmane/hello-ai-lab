@@ -4,3 +4,6 @@ aws_account_id  = "REPLACE_WITH_12_DIGIT_ACCOUNT"
 repository_name = "hello-ai-day6"
 image_digest    = "sha256:REPLACE_WITH_REAL_ECR_DIGEST"
 lab_minutes     = 120
+
+# Day 7: set true only after approving CloudWatch log costs.
+enable_cloudwatch_logs = false

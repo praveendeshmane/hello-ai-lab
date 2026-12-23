@@ -115,6 +115,7 @@ resource "aws_instance" "lab" {
   iam_instance_profile                 = aws_iam_instance_profile.lab.name
   instance_initiated_shutdown_behavior = "terminate"
   user_data_replace_on_change          = true
+  monitoring                          = false
 
   credit_specification {
     cpu_credits = "standard"
@@ -134,16 +135,18 @@ resource "aws_instance" "lab" {
   }
 
   user_data = templatefile("${path.module}/bootstrap.sh.tftpl", {
-    region      = var.aws_region
-    registry    = split("/", data.aws_ecr_repository.lab.repository_url)[0]
-    image_uri   = "${data.aws_ecr_repository.lab.repository_url}@${data.aws_ecr_image.release.id}"
-    lab_minutes = var.lab_minutes
+    region       = var.aws_region
+    registry     = split("/", data.aws_ecr_repository.lab.repository_url)[0]
+    image_uri    = "${data.aws_ecr_repository.lab.repository_url}@${data.aws_ecr_image.release.id}"
+    lab_minutes  = var.lab_minutes
+    log_group    = var.enable_cloudwatch_logs ? aws_cloudwatch_log_group.lab[0].name : ""
   })
 
   depends_on = [
     aws_route_table_association.lab,
     aws_iam_role_policy_attachment.ssm,
-    aws_iam_role_policy.ecr_pull
+    aws_iam_role_policy.ecr_pull,
+    aws_iam_role_policy.cloudwatch_write
   ]
 
   volume_tags = {

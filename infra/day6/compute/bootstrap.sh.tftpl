@@ -15,7 +15,13 @@ for attempt in $(seq 1 12); do
 done
 docker pull '${image_uri}'
 docker logout '${registry}'
-docker run -d --restart unless-stopped --name hello-ai \
+log_args=(--log-driver local --log-opt max-size=5m --log-opt max-file=2)
+if [[ -n '${log_group}' ]]; then
+  log_args=(--log-driver awslogs --log-opt 'awslogs-region=${region}'
+    --log-opt 'awslogs-group=${log_group}' --log-opt awslogs-create-group=false
+    --log-opt mode=non-blocking --log-opt max-buffer-size=1m)
+fi
+docker run -d --restart unless-stopped --name hello-ai "$${log_args[@]}" \
   -p 127.0.0.1:8000:8000 \
   -e ENABLE_OPENAI=false \
   -e LANGSMITH_TRACING=false \

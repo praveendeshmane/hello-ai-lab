@@ -217,3 +217,7 @@ destroy
 terraform "-chdir=infra/day6/compute" plan -destroy "-out=compute-destroy.tfplan"
 terraform "-chdir=infra/day6/compute" apply "compute-destroy.tfplan"
 terraform "-chdir=infra/day6/compute" state list
+
+
+$logGroup = terraform "-chdir=infra/day6/compute" output -raw cloudwatch_log_group
+aws logs tail $logGroup --since 5m --region ap-south-1 --format short

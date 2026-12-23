@@ -40,3 +40,9 @@ variable "lab_minutes" {
     error_message = "Use an integer 30–120 minutes."
   }
 }
+
+variable "enable_cloudwatch_logs" {
+  type        = bool
+  default     = false
+  description = "Optional Day 7 CloudWatch log forwarding; enable only after cost approval."
+}
