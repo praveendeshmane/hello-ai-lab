@@ -33,7 +33,7 @@ def local_embedder():
 def fake_model():
     prompts = []
 
-    def invoke(prompt_value):
+    def invoke(prompt_value, *, num_predict=None):
         prompts.append(prompt_value.to_messages())
         return AIMessage(content="12 minutes [1].", usage_metadata={
             "input_tokens": 40, "output_tokens": 6, "total_tokens": 46,
@@ -45,6 +45,8 @@ def fake_model():
 class TestRAG(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        rag.cached_query_embedding.cache_clear()
+        self.addCleanup(rag.cached_query_embedding.cache_clear)
 
     def tearDown(self):
         self.client.close()

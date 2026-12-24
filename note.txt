@@ -221,3 +221,14 @@ terraform "-chdir=infra/day6/compute" state list
 
 $logGroup = terraform "-chdir=infra/day6/compute" output -raw cloudwatch_log_group
 aws logs tail $logGroup --since 5m --region ap-south-1 --format short
+
+
+python -m unittest discover -s tests -v
+
+python -m pytest -q
+
+
+$env:RAG_SHARED_GENERATION = "1"
+$env:OLLAMA_MODEL = "qwen3:1.7b"
+$env:OLLAMA_NUM_THREAD = "8"
+$env:OLLAMA_NUM_CTX = "4096"

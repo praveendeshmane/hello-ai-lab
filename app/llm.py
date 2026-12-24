@@ -69,12 +69,20 @@ def build_model(provider: Provider):
     if provider == "ollama":
         from langchain_ollama import ChatOllama
 
-        model_name = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
+        model_name = os.getenv("OLLAMA_MODEL", "qwen3:1.7b")
         return ChatOllama(
             model=model_name,
             base_url=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
-            temperature=0.2,
+            temperature=0,
+            reasoning=False,
             num_predict=256,
+            num_thread=int(
+                os.getenv("OLLAMA_NUM_THREAD", "8")
+            ),
+            num_ctx=int(
+                os.getenv("OLLAMA_NUM_CTX", "4096")
+            ),
+            keep_alive="30m",
             client_kwargs={"timeout": 120.0, "trust_env": False},
         ), model_name
 
