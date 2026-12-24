@@ -1,0 +1,63 @@
+name: Phase A test and publish
+on:
+  workflow_dispatch:
+  push:
+    branches: [phase-a/self-hosted-llm]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/phase-a/self-hosted-llm'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python deploy/phase-a/ops/test_guard.py
+  identity:
+    if: vars.PHASE_A_PUBLISH != 'true'
+    needs: test
+    environment: phase-a
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Show only the environment subject for IAM setup
+        shell: python
+        run: |
+          import os, urllib.request, json, base64
+          url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=sts.amazonaws.com'
+          req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          part=json.load(urllib.request.urlopen(req))['value'].split('.')[1]
+          print(json.loads(base64.urlsafe_b64decode(part+'==='))['sub'])
+  publish:
+    if: vars.PHASE_A_PUBLISH == 'true'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: phase-a
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.PHASE_A_ROLE }}
+          aws-region: ap-south-1
+          allowed-account-ids: '534545247213'
+      - shell: bash
+        run: |
+          set -euo pipefail
+          host=534545247213.dkr.ecr.ap-south-1.amazonaws.com
+          repo=hello-ai-dev-phase-a-api
+          tag=ci-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          aws ecr get-login-password | docker login -u AWS --password-stdin "$host"
+          mkdir "$RUNNER_TEMP/context"
+          cp -r app requirements.txt "$RUNNER_TEMP/context/"
+          docker build -f deploy/phase-a/stack/Dockerfile -t "$host/$repo:$tag" "$RUNNER_TEMP/context"
+          docker push "$host/$repo:$tag"
+          digest=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+          echo "python deploy/phase-a/ops/Run.py $tag $digest" >> "$GITHUB_STEP_SUMMARY"

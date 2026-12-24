@@ -1,0 +1,27 @@
+spec:
+  template:
+    spec:
+      serviceAccountName: phase-api
+      volumes:
+      - name: guard
+        configMap: {name: GUARD_NAME}
+      - name: tmp
+        emptyDir: {sizeLimit: 128Mi}
+      containers:
+      - name: api
+        image: IMAGE_URI
+        command: ["python","-m","uvicorn","guard:app","--app-dir","/guard","--host","0.0.0.0","--port","8000","--no-access-log"]
+        securityContext:
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities: {drop: ["ALL"]}
+        volumeMounts:
+        - {name: guard, mountPath: /guard, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+        env:
+        - {name: HOME, value: /tmp}
+        - name: A14_READER
+          valueFrom: {secretKeyRef: {name: phase-keys, key: reader}}
+        - name: A14_ADMIN
+          valueFrom: {secretKeyRef: {name: phase-keys, key: admin}}
