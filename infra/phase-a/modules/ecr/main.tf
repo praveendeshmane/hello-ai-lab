@@ -1,5 +1,13 @@
+variable "name_prefix" {
+  type = string
+}
+
+variable "role_name" {
+  type = string
+}
+
 resource "aws_ecr_repository" "phase_a" {
-  name                 = "${local.name_prefix}-api"
+  name                 = "${var.name_prefix}-api"
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false
 
@@ -9,8 +17,8 @@ resource "aws_ecr_repository" "phase_a" {
 }
 
 resource "aws_iam_role_policy" "phase_a_pull" {
-  name   = "${local.name_prefix}-pull"
-  role   = module.iam.role_name
+  name   = "${var.name_prefix}-pull"
+  role   = var.role_name
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [

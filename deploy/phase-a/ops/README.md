@@ -1,14 +1,17 @@
+# Historical operations only
+The operator reported A19 complete. These commands target the original lab. Do not run them for A20. Run.py, Retry_A18.py and Finish.py contain original target checks. Review node, account, image and cleanup scope before any future reuse. The remote payload is assembled from sibling directories. Keep the entire tree together.
+
 ## A18 retry only
-From the repository root run python "$ops\Retry_A18.py" with $ops pointing to the extracted v2 directory. Paste once at the remote $ prompt. Follow sudo journalctl -u hello-a18-retry -n 40 -f and use the export instructions below. No need to run Run.py for this retry.
+From the repository root run python "$ops\Retry_A18.py" with $ops pointing to the tracked deploy/phase-a/ops directory. Paste once at the remote $ prompt. Follow sudo journalctl -u hello-a18-retry -n 40 -f and use the export instructions below. No need to run Run.py for this retry.
 
 # Hello AI • Phase A14–A19
 Windows 11, Python 3.12, hello-ai profile, ap-south-1, current Phase A instance and original A13 stack only. Use synthetic data. No Terraform apply in the normal run. EC2, storage, network and GitHub usage can consume credits or incur costs. Stop when finished.
 
 ## Start at D:\AI\hello_ai on phase-a/self-hosted-llm
-Extract the ZIP into a fresh folder. Keep this folder together. Close any previous local SSM forwarding by pressing Ctrl+C in its terminal. Pause writes during the lab. Run the following from your project root after extracting to Downloads\Hello_AI_A14_A19.
+Extract the ZIP into a fresh folder. Keep this folder together. Close any previous local SSM forwarding by pressing Ctrl+C in its terminal. Pause writes during the lab. Run the following from your project root using the committed tree.
 
-    $ops = "$HOME\Downloads\Hello_AI_A14_A19"
-    python "$ops\test_guard.py"
+    $ops = "deploy/phase-a/ops"
+    python "deploy/phase-a/tests/test_guard.py"
     python "$ops\Run.py"
 
 Run.py defaults to the original pinned A13 image. For a later CI release supply both the approved tag and digest. Never rerun the old A8 installer over this security overlay. Wait for the Linux $ prompt. Paste the clipboard ONCE without copying other text first, then Enter. After systemd-run starts:
@@ -47,37 +50,14 @@ The job uses pg_dump and MongoDB Extended JSON, restores isolated temporary data
 
 In a second Windows PowerShell at the repository root:
 
-    $ops = "$HOME\Downloads\Hello_AI_A14_A19"
+    $ops = "deploy/phase-a/ops"
     $hash = Read-Host "Paste only the latest 64-character SHA256 before verified.tgz"
     python "$ops\Finish.py" export $hash
 
-The unencrypted archive is saved outside Git under $HOME\HelloAI-backups. Protect it on an encrypted drive. Export again after any further deployment. For recovery, restore to a clean staging instance with pgvector and the existing hello_ai and ragapp roles. Review remote/backup.sh for the tested isolated restore commands. Validate the rows before any service cutover. There is no automatic live overwrite or disaster failover.
+The unencrypted archive is saved outside Git under $HOME\HelloAI-backups. Protect it on an encrypted drive. Export again after any further deployment. For recovery, restore to a clean staging instance with pgvector and the existing hello_ai and ragapp roles. Review deploy/phase-a/backup/backup.sh for the tested isolated restore commands. Validate the rows before any service cutover. There is no automatic live overwrite or disaster failover.
 
-## A17 optional GitHub publication, then operator-approved delivery
-Do this before teardown if exercising CI. The live A14–A18 script does not publish or change GitHub. The workflow is supplied as a template. In GitHub create environment phase-a, restrict deployment branches to phase-a/self-hosted-llm and configure reviewers if supported. Keep PHASE_A_PUBLISH unset initially. Check any other workflows that run on push. In PowerShell:
-
-    $dest = "deploy/phase-a/ops"
-    if (Test-Path $dest) { throw "Review existing ops folder first" }
-    if (Test-Path .github/workflows/phase-a.yml) { throw "Workflow exists" }
-    New-Item -ItemType Directory -Force $dest,.github/workflows | Out-Null
-    Copy-Item "$ops\remote" $dest -Recurse
-    Copy-Item "$ops\*.py","$ops\README.md" $dest
-    Copy-Item "$ops\phase-a.yml" .github/workflows/
-    git add deploy/phase-a/ops .github/workflows/phase-a.yml
-    git diff --cached --stat
-    git diff --cached --check
-
-Review the staged files before committing. Push only when ready.
-
-    git commit -m "Phase A14-A19 hardening, checks, delivery, restore drill and guarded teardown"
-    git push origin phase-a/self-hosted-llm
-
-After the test job succeeds, copy only the exact repo:...:environment:phase-a subject printed by the identity job. The existing GitHub OIDC provider must already exist in AWS. The role helper stops if missing or subject format differs. Do not weaken the trust condition. From the project root:
-
-    $subject = Read-Host "Exact phase-a environment subject"
-    python "$ops\CI_role.py" $subject
-
-Review the policy. CREATE CI ROLE creates a separate IAM publisher role outside Terraform. Set GitHub repository Actions variables PHASE_A_ROLE to the printed ARN and PHASE_A_PUBLISH to true. Push an approved change on the Phase A branch to run tests and publish. Manual dispatch requires the workflow on the default branch. Use the exact Run.py command in the job summary after checking out that build commit. This is gated CD via interactive SSM because Run Command failed in this account. The job cannot deploy directly. Export a fresh backup after that run. If CI setup fails, do not delete shared OIDC providers.
+## A17
+Use the tracked .github/workflows/phase-a.yml. Its tests run on the Phase A branch. The original OIDC publisher was scoped to the phase-a environment. Keep PHASE_A_PUBLISH disabled on retired labs. Only use the approved tag and digest with a reviewed target. The security patch and its dependencies are loaded from the repository, so check out the exact workflow revision.
 
 ## A19 deliberately separate
 Disable PHASE_A_PUBLISH, wait for publishes to finish, and close tunnel sessions. If you created the dedicated publisher role, remove it with the following command. Leave shared Day 6 resources alone.

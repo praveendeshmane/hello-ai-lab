@@ -14,11 +14,44 @@ def aws(*args):
     return json.loads(run('aws',*args,'--output','json','--no-cli-pager',capture=True))
 def tf(*args,capture=False):
     return run('terraform',f'-chdir={dev}',*args,capture=capture)
+files={
+    "api.yaml": [
+        "fastapi/deployment.yaml",
+        "fastapi/service.yaml"
+    ],
+    "db.yaml": [
+        "mongodb/configmap.yaml",
+        "postgres/configmap.yaml",
+        "postgres/pvc.yaml",
+        "mongodb/pvc.yaml",
+        "postgres/deployment.yaml",
+        "postgres/service.yaml",
+        "mongodb/deployment.yaml",
+        "mongodb/service.yaml"
+    ],
+    "ollama.yaml": [
+        "ollama/pvc.yaml",
+        "ollama/deployment.yaml",
+        "ollama/service.yaml"
+    ],
+    "node.sh": [
+        "scripts/node.sh"
+    ],
+    "tunnel.sh": [
+        "scripts/tunnel.sh"
+    ],
+    "smoke.py": [
+        "tests/smoke.py"
+    ],
+    "namespace.yaml": [
+        "namespace/namespace.yaml"
+    ]
+}
 def payload(image):
     buf=io.BytesIO()
     with tarfile.open(fileobj=buf,mode='w:gz') as t:
-        for filename in ['node.sh','tunnel.sh','api.yaml','db.yaml','ollama.yaml','smoke.py']:
-            blob=(here/filename).read_bytes().replace(b'\r\n',b'\n')
+        for filename, sources in files.items():
+            blob=b'---\n'.join((here.parent/f).read_bytes().replace(b'\r\n',b'\n') for f in sources)
             entry=tarfile.TarInfo(filename);entry.size=len(blob)
             t.addfile(entry,io.BytesIO(blob))
     b64=base64.b64encode(buf.getvalue()).decode()
@@ -55,7 +88,7 @@ def send(node,image,tmp):
     raise RuntimeError('Check SSM command status before retrying.')
 def build_context(tmp):
     ctx=tmp/'ctx';ctx.mkdir()
-    for f in [here/'Dockerfile',root/'requirements.txt']:
+    for f in [here.parent/'fastapi/Dockerfile',root/'requirements.txt']:
         shutil.copyfile(f,ctx/f.name)
     for f in (root/'app').rglob('*.py'):
         if '__pycache__' in f.parts: continue
@@ -93,9 +126,7 @@ def main():
     check(info['State']['Name']=='running' and info['InstanceType']=='m7i-flex.large' and any(t['Key']=='Name' and t['Value']=='hello-ai-dev-phase-a-node' for t in info['Tags']),'Unexpected EC2 node')
     ssm=aws('ssm','describe-instance-information','--filters','Key=InstanceIds,Values='+node)['InstanceInformationList']
     check(ssm and ssm[0]['PingStatus']=='Online','SSM offline. Verify node role, agent and HTTPS first.')
-    dest=dev/'registry.tf'
-    check(not dest.exists() or dest.read_text()==(here/'registry.tf').read_text(),'Existing registry.tf differs')
-    if not dest.exists():shutil.copyfile(here/'registry.tf',dest)
+    check((dev/'registry.tf').is_file(),'Missing environment registry module call')
     with tempfile.TemporaryDirectory() as temp:
         tmp=P(temp);ctx,tag=build_context(tmp)
         print('Target',identity,region,node,'engine',cli,'image tag',tag,flush=True)
@@ -104,7 +135,7 @@ def main():
         plan=tmp/'registry.tfplan'
         tf('plan','-input=false','-out='+str(plan))
         state=json.loads(tf('show','-json',plan,capture=True))
-        allowed={'aws_ecr_repository.phase_a','aws_iam_role_policy.phase_a_pull'}
+        allowed={'module.ecr.aws_ecr_repository.phase_a','module.ecr.aws_iam_role_policy.phase_a_pull'}
         for r in state.get('resource_changes',[]):
             if r['mode']!='managed' or r['change']['actions']==['no-op']:continue
             check(r['address'] in allowed and r['change']['actions']==['create'],'Unexpected change: '+r['address'])

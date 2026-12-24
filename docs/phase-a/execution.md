@@ -1,0 +1,3 @@
+# Execution summary
+A1–A7 created the network, instance and IAM access in Mumbai. A8–A12 installed K3s and deployed the stack. A13 passed 9/9 revised checks with median 4.785 seconds. A14–A16 added authentication, systemd monitoring and sequential performance checks. A17 published the image and used interactive SSM delivery. Six final requests passed with median 4.007 seconds. A18 verified four documents, seven chunks and MongoDB records. The operator reported A19 cleanup complete.
+For A20, run the package verifier and the project tests. Disable PHASE_A_PUBLISH before pushing. CI uses deploy/phase-a/fastapi/Dockerfile and deploy/phase-a/tests/test_guard.py. The GitHub identity job can still run. No deployment is needed.

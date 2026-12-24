@@ -1,37 +1,20 @@
-resource "aws_ecr_repository" "phase_a" {
-  name                 = "${local.name_prefix}-api"
-  image_tag_mutability = "IMMUTABLE"
-  force_delete         = false
+module "ecr" {
+  source = "../../modules/ecr"
 
-  image_scanning_configuration {
-    scan_on_push = true
-  }
+  name_prefix = local.name_prefix
+  role_name   = module.iam.role_name
 }
 
-resource "aws_iam_role_policy" "phase_a_pull" {
-  name   = "${local.name_prefix}-pull"
-  role   = module.iam.role_name
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect   = "Allow"
-        Action   = ["ecr:GetAuthorizationToken"]
-        Resource = "*"
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "ecr:BatchCheckLayerAvailability",
-          "ecr:GetDownloadUrlForLayer",
-          "ecr:BatchGetImage"
-        ]
-        Resource = aws_ecr_repository.phase_a.arn
-      }
-    ]
-  })
+moved {
+  from = aws_ecr_repository.phase_a
+  to   = module.ecr.aws_ecr_repository.phase_a
+}
+
+moved {
+  from = aws_iam_role_policy.phase_a_pull
+  to   = module.ecr.aws_iam_role_policy.phase_a_pull
 }
 
 output "phase_a_registry" {
-  value = aws_ecr_repository.phase_a.repository_url
+  value = module.ecr.phase_a_registry
 }

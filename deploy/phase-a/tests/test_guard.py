@@ -6,7 +6,7 @@ async def backend(scope,receive,send): await send(dict(status=200))
 fake=types.ModuleType('app.main')
 fake.app=backend
 with patch.dict(sys.modules,{'app.main':fake}),patch.dict(os.environ,{'A14_ADMIN':'a'*40,'A14_READER':'r'*40}):
-    g=runpy.run_path(str(Path(__file__).parent/'remote/guard.py'))
+    g=runpy.run_path(str(Path(__file__).parent.parent/'security/guard.py'))
 async def test():
     async def check(path,key,status,method='GET'):
         results=[]

@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-schema
+data:
+  001-init.sql: "-- Learning database: relational document records and pgvector chunks.\n\
+    CREATE EXTENSION IF NOT EXISTS vector;\n\nCREATE TABLE IF NOT EXISTS documents\
+    \ (\n    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    title VARCHAR(200)\
+    \ NOT NULL UNIQUE,\n    content TEXT NOT NULL,\n    content_sha256 CHAR(64) NOT\
+    \ NULL,\n    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()\n);\n\nCREATE TABLE\
+    \ IF NOT EXISTS document_chunks (\n    id BIGINT GENERATED ALWAYS AS IDENTITY\
+    \ PRIMARY KEY,\n    document_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE\
+    \ CASCADE,\n    chunk_index INTEGER NOT NULL CHECK (chunk_index >= 0),\n    content\
+    \ TEXT NOT NULL,\n    embedding VECTOR(768) NOT NULL,\n    UNIQUE (document_id,\
+    \ chunk_index)\n);\n\n-- Exact cosine search is intentionally used for this tiny\
+    \ dataset.\n-- For a much larger dataset, evaluate an HNSW index using vector_cosine_ops.\n"
+  002-user.sh: '#!/bin/bash
+
+    set -e
+
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" --set=pass="$APP_PASSWORD"
+    <<''SQL''
+
+    CREATE ROLE ragapp LOGIN PASSWORD :''pass'';
+
+    GRANT USAGE ON SCHEMA public TO ragapp;
+
+    GRANT SELECT, INSERT, UPDATE, DELETE ON documents, document_chunks TO ragapp;
+
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ragapp;
+
+    SQL
+
+    '

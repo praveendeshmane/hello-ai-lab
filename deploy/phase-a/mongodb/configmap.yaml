@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongo-init
+data:
+  init.js: db.getSiblingDB("hello_ai").createUser({user:"ragapp",pwd:process.env.APP_PASSWORD,roles:[{role:"readWrite",db:"hello_ai"}]});

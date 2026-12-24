@@ -50,10 +50,10 @@ def main():
         plan=str(Path(d)/'remove.tfplan')
         subprocess.run([*tf,'plan','-destroy','-input=false','-out='+plan],check=True)
         changes=json.loads(read(*tf,'show','-json',plan))['resource_changes']
-        expected=set("""module.compute.aws_instance.node module.iam.aws_iam_instance_profile.node module.iam.aws_iam_role.node module.iam.aws_iam_role_policy_attachment.ssm module.networking.aws_internet_gateway.lab module.networking.aws_route.internet module.networking.aws_route_table.private module.networking.aws_route_table.public module.networking.aws_route_table_association.private module.networking.aws_route_table_association.public module.networking.aws_subnet.private module.networking.aws_subnet.public module.networking.aws_vpc.lab module.security.aws_security_group.node module.security.aws_vpc_security_group_egress_rule.https aws_ecr_repository.phase_a aws_iam_role_policy.phase_a_pull""".split())
+        expected=set("""module.compute.aws_instance.node module.iam.aws_iam_instance_profile.node module.iam.aws_iam_role.node module.iam.aws_iam_role_policy_attachment.ssm module.networking.aws_internet_gateway.lab module.networking.aws_route.internet module.networking.aws_route_table.private module.networking.aws_route_table.public module.networking.aws_route_table_association.private module.networking.aws_route_table_association.public module.networking.aws_subnet.private module.networking.aws_subnet.public module.networking.aws_vpc.lab module.security.aws_security_group.node module.security.aws_vpc_security_group_egress_rule.https module.ecr.aws_ecr_repository.phase_a module.ecr.aws_iam_role_policy.phase_a_pull""".split())
         managed={r['address']:r['change'] for r in changes if r['mode']=='managed'}
         need(set(managed)==expected and all(c['actions']==['delete'] for c in managed.values()),'Unexpected plan, stop for manual review')
-        need(managed['module.compute.aws_instance.node']['before']['id']==node and managed['aws_ecr_repository.phase_a']['before']['name']==repo,'Resource mismatch')
+        need(managed['module.compute.aws_instance.node']['before']['id']==node and managed['module.ecr.aws_ecr_repository.phase_a']['before']['name']==repo,'Resource mismatch')
         items=images()
         for i in items: print(i['imageDigest'],i.get('imageTags',[]))
         if mode=='plan':return
