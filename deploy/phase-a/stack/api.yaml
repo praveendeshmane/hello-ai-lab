@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-ai
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels: {app: hello-ai}
+  template:
+    metadata:
+      labels: {app: hello-ai}
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets: [{name: ecr-pull}]
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: api
+        image: IMAGE_URI
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 10001
+          allowPrivilegeEscalation: false
+          capabilities: {drop: ["ALL"]}
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: "1", memory: 1Gi}
+        envFrom:
+        - secretRef: {name: api-db}
+        env:
+        - {name: OLLAMA_BASE_URL, value: "http://ollama:11434"}
+        - {name: OLLAMA_MODEL, value: "qwen3:1.7b"}
+        - {name: OLLAMA_AGENT_MODEL, value: "qwen3:1.7b"}
+        - {name: OLLAMA_NUM_THREAD, value: "2"}
+        - {name: OLLAMA_NUM_CTX, value: "4096"}
+        - {name: RAG_SHARED_GENERATION, value: "1"}
+        - {name: ENABLE_OPENAI, value: "false"}
+        - {name: LANGSMITH_TRACING, value: "false"}
+        startupProbe:
+          httpGet: {path: /health/live, port: 8000}
+          failureThreshold: 60
+          periodSeconds: 5
+        livenessProbe:
+          httpGet: {path: /health/live, port: 8000}
+          timeoutSeconds: 5
+          periodSeconds: 20
+        readinessProbe:
+          httpGet: {path: /api/v1/rag/readiness, port: 8000}
+          timeoutSeconds: 12
+          periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-ai
+spec:
+  selector: {app: hello-ai}
+  ports: [{port: 8000, targetPort: 8000}]
