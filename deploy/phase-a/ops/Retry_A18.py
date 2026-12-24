@@ -4,7 +4,18 @@ from pathlib import Path
 
 TAG = "a-bf966010d660810a1628"
 DIGEST = "sha256:6954a11f33ffae9ceec0d5d6df1ab6e0a719aed02c5bfa653a59e2990ab9a731"
-STACK=Path(__file__).resolve().parent/'remote'
+STACK=Path(__file__).resolve().parent.parent
+REMOTE={
+    "run.sh": "scripts/run.sh",
+    "retry.sh": "scripts/retry.sh",
+    "backup.sh": "backup/backup.sh",
+    "export.py": "backup/export.py",
+    "monitor.sh": "monitoring/monitor.sh",
+    "probe.py": "tests/probe.py",
+    "guard.py": "security/guard.py",
+    "patch.yaml": "security/patch.yaml",
+    "access.yaml": "security/access.yaml"
+}
 FILES=['retry.sh','backup.sh','export.py']
 def read(*cmd):
     return subprocess.check_output(cmd).decode("utf-8-sig").strip()
@@ -15,7 +26,7 @@ def make_block(stack, image):
     buf=io.BytesIO()
     with tarfile.open(fileobj=buf,mode="w:gz") as tar:
         for name in FILES:
-            path=stack/name
+            path=stack/REMOTE[name]
             check(path.is_file() and not path.is_symlink(), "Missing or linked stack file: "+name)
             data=path.read_bytes().replace(b"\r\n",b"\n")
             entry=tarfile.TarInfo(name)

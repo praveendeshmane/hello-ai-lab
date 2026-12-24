@@ -14,11 +14,13 @@ if ! command -v k3s >/dev/null; then
   curl -fsSL --proto '=https' --proto-redir '=https' https://get.k3s.io -o install.sh
   INSTALL_K3S_CHANNEL=stable sh install.sh server --disable traefik --disable servicelb --disable metrics-server --secrets-encryption --write-kubeconfig-mode 600
 fi
-retry k3s kubectl get nodes
+node_exists() { test -n "$(k3s kubectl get nodes -o name)"; }
+retry node_exists
 k3s kubectl wait --for=condition=Ready node --all --timeout=240s
+retry k3s kubectl -n kube-system get deployment coredns local-path-provisioner
 k3s kubectl -n kube-system rollout status deployment/coredns --timeout=300s
 k3s kubectl -n kube-system rollout status deployment/local-path-provisioner --timeout=300s
-k3s kubectl create namespace "$ns" --dry-run=client -o yaml | k3s kubectl apply -f -
+k3s kubectl apply -f namespace.yaml
 echo 'A9 - private registry access via node IAM role'
 if ! command -v aws >/dev/null; then
   curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o aws.zip

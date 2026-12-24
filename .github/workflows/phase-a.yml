@@ -16,7 +16,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
-      - run: python deploy/phase-a/ops/test_guard.py
+      - run: python deploy/phase-a/tests/test_guard.py
   identity:
     if: vars.PHASE_A_PUBLISH != 'true'
     needs: test
@@ -57,7 +57,7 @@ jobs:
           aws ecr get-login-password | docker login -u AWS --password-stdin "$host"
           mkdir "$RUNNER_TEMP/context"
           cp -r app requirements.txt "$RUNNER_TEMP/context/"
-          docker build -f deploy/phase-a/stack/Dockerfile -t "$host/$repo:$tag" "$RUNNER_TEMP/context"
+          docker build -f deploy/phase-a/fastapi/Dockerfile -t "$host/$repo:$tag" "$RUNNER_TEMP/context"
           docker push "$host/$repo:$tag"
           digest=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
           echo "python deploy/phase-a/ops/Run.py $tag $digest" >> "$GITHUB_STEP_SUMMARY"
