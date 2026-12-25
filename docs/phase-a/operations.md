@@ -150,13 +150,18 @@ $load = "$HOME\hello-load\Scripts\python.exe"
 & $load -m locust -f scripts/load_testing/locustfile.py --host http://127.0.0.1:18080 --headless -u 2 -r 1 -t 60s --csv "$HOME\hello-load\ready"
 ```
 
-**Optional paid CloudWatch**. Run once with step 2 variables and tunnel 18080. The local client writes five readiness labels only. In Mumbai check CloudWatch Logs /hello-ai/extended/INSTANCE and the hello-ext-INSTANCE CPU alarm. Two consecutive five-minute averages above 80% trigger it. No notification destination is attached. No continuous application logs are shipped. Remove these resources before Terraform cleanup even if setup failed partway.
+**Optional CloudWatch monitoring**
+
+Leave enable_phase_a_monitoring at its default false to skip all three resources. To opt in, add `enable_phase_a_monitoring = true` once in infra/phase-a/environments/dev/terraform.tfvars before planning. Re-run terraform init after adding the module. Review the account, costs and plan before applying. A fresh base deployment has 17 managed resources, or 20 with monitoring. Stop on unexpected replacements. Never commit state, plans or private tfvars.
+
+After deployment, forward port 18080 as described above. In a separate Windows terminal with step 2 variables run the following.
 
 ```powershell
+terraform $tf output -json phase_a_monitoring
 & $py deploy/phase-a/monitoring/cloudwatch/watch.py start
-# After inspection
-& $py deploy/phase-a/monitoring/cloudwatch/watch.py remove
 ```
+
+The probe sends five readiness labels 15 seconds apart. Check the probe stream in the output log group in Mumbai. Retention is one day. The CPU alarm evaluates two five-minute averages above 80 percent. It has no notification action. Logs are sampled from the Windows tunnel. They do not capture application output continuously. Terraform removes all three resources during normal teardown. Export any logs you need first.
 
 ## 5. Optional features
 
@@ -216,7 +221,7 @@ exit
 
 ## 6. Back up and destroy
 
-Stop tests and writes. Remove CloudWatch extras first if created. On Linux run the database recovery drill. Wait for document comparisons, restore success and a SHA-256 followed by verified.tgz. The loopback download lasts 20 minutes. This covers synthetic PostgreSQL and MongoDB records. Models, secrets, dashboards and Terraform state are outside the archive.
+Stop tests and writes. Keep Terraform monitoring under the same state through teardown. On Linux run the database recovery drill. Wait for document comparisons, restore success and a SHA-256 followed by verified.tgz. The loopback download lasts 20 minutes. This covers synthetic PostgreSQL and MongoDB records. Models, secrets, dashboards and Terraform state are outside the archive.
 
 ```bash
 sudo bash -c 'cd /var/lib/hello-extended && bash retry.sh'
@@ -234,7 +239,7 @@ tar -tf $backup
 & $py deploy/phase-a/scripts/deploy.py plan
 ```
 
-Expect postgres.dump, mongo.jsonl and verified.txt. Check the target and all 17 managed resources and images. The runner adapts the repository Finish.py target checks to the current account and Terraform instance in memory. It rejects a different resource set. If the plan differs, inspect Terraform state and stop. Close the tunnels. The next operation deletes every image in the dedicated repository, the VM, its local data and the other managed lab resources after typed confirmation.
+Expect postgres.dump, mongo.jsonl and verified.txt. Check the target and all 17 base resources plus three if monitoring is enabled and images. The runner adapts the repository Finish.py target checks to the current account and Terraform instance in memory. It rejects a different resource set. If the plan differs, inspect Terraform state and stop. Close the tunnels. The next operation deletes every image in the dedicated repository, the VM, its local data and the other managed lab resources after typed confirmation.
 
 ```powershell
 & $py deploy/phase-a/scripts/deploy.py destroy $hash

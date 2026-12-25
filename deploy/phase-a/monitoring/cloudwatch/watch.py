@@ -12,16 +12,10 @@ need(re.fullmatch('i-[a-f0-9]{17}',node),'Invalid instance')
 alarm='hello-ext-'+node
 group='/hello-ai/extended/'+node
 def aws(*args):run('aws',*args,'--no-cli-pager')
-if sys.argv[1]=='remove':
-    need(input('Delete '+alarm+' and '+group+'? Type REMOVE ')=='REMOVE','Cancelled')
-    aws('cloudwatch','delete-alarms','--alarm-names',alarm)
-    aws('logs','delete-log-group','--log-group-name',group)
-    sys.exit()
-need(sys.argv[1]=='start' and input('Create chargeable logs and CPU alarm? Type WATCH ')=='WATCH','Cancelled')
-aws('logs','create-log-group','--log-group-name',group)
-aws('logs','put-retention-policy','--log-group-name',group,'--retention-in-days','1')
-aws('logs','create-log-stream','--log-group-name',group,'--log-stream-name','probe')
-aws('cloudwatch','put-metric-alarm','--alarm-name',alarm,'--namespace','AWS/EC2','--metric-name','CPUUtilization','--dimensions','Name=InstanceId,Value='+node,'--statistic','Average','--period','300','--evaluation-periods','2','--threshold','80','--comparison-operator','GreaterThanThreshold')
+need(sys.argv[1:]==['start'],'Use start. Terraform owns creation and removal.')
+expected=dict(node=node,group=group,stream='probe',alarm=alarm)
+need(json.loads(read(*tf,'output','-json','phase_a_monitoring'))==expected,'Monitoring target mismatch')
+need(input('Send five readiness labels to CloudWatch? Type WATCH ')=='WATCH','Cancelled')
 for i in range(5):
     try:
         with urllib.request.urlopen('http://127.0.0.1:18080/api/v1/rag/readiness',timeout=12) as r:

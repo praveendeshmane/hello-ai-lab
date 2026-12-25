@@ -2,12 +2,12 @@ name: Phase A test and publish
 on:
   workflow_dispatch:
   push:
-    branches: [phase-a/self-hosted-llm]
+    branches: [phase-a/self-hosted-llm, phase-a/extended]
 permissions:
   contents: read
 jobs:
   test:
-    if: github.ref == 'refs/heads/phase-a/self-hosted-llm'
+    if: github.ref == 'refs/heads/phase-a/self-hosted-llm' || github.ref == 'refs/heads/phase-a/extended'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install -r requirements-local.txt
       - run: python deploy/phase-a/tests/test_integration_layout.py
   identity:
-    if: vars.PHASE_A_PUBLISH != 'true'
+    if: github.ref == 'refs/heads/phase-a/self-hosted-llm' && vars.PHASE_A_PUBLISH != 'true'
     needs: test
     environment: phase-a
     runs-on: ubuntu-latest
@@ -36,7 +36,7 @@ jobs:
           part=json.load(urllib.request.urlopen(req))['value'].split('.')[1]
           print(json.loads(base64.urlsafe_b64decode(part+'==='))['sub'])
   publish:
-    if: vars.PHASE_A_PUBLISH == 'true'
+    if: github.ref == 'refs/heads/phase-a/self-hosted-llm' && vars.PHASE_A_PUBLISH == 'true'
     needs: test
     runs-on: ubuntu-latest
     environment: phase-a

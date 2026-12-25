@@ -52,12 +52,23 @@ def main():
         changes=json.loads(read(*tf,'show','-json',plan))['resource_changes']
         expected=set("""module.compute.aws_instance.node module.iam.aws_iam_instance_profile.node module.iam.aws_iam_role.node module.iam.aws_iam_role_policy_attachment.ssm module.networking.aws_internet_gateway.lab module.networking.aws_route.internet module.networking.aws_route_table.private module.networking.aws_route_table.public module.networking.aws_route_table_association.private module.networking.aws_route_table_association.public module.networking.aws_subnet.private module.networking.aws_subnet.public module.networking.aws_vpc.lab module.security.aws_security_group.node module.security.aws_vpc_security_group_egress_rule.https module.ecr.aws_ecr_repository.phase_a module.ecr.aws_iam_role_policy.phase_a_pull""".split())
         managed={r['address']:r['change'] for r in changes if r['mode']=='managed'}
+        extras={'module.monitoring[0].aws_cloudwatch_log_group.probe',
+                'module.monitoring[0].aws_cloudwatch_log_stream.probe',
+                'module.monitoring[0].aws_cloudwatch_metric_alarm.cpu'}
+        if extras.intersection(managed):
+            need(extras.issubset(managed),'Partial monitoring state. Inspect the plan.')
+            group='/hello-ai/extended/'+node
+            log,stream,cpu=[managed['module.monitoring[0].'+key]['before'] for key in
+                            ['aws_cloudwatch_log_group.probe','aws_cloudwatch_log_stream.probe','aws_cloudwatch_metric_alarm.cpu']]
+            need(log['name']==group and stream['log_group_name']==group and stream['name']=='probe'
+                 and cpu['alarm_name']=='hello-ext-'+node and cpu['dimensions']['InstanceId']==node,'Unexpected monitoring target')
+            expected.update(extras)
         need(set(managed)==expected and all(c['actions']==['delete'] for c in managed.values()),'Unexpected plan, stop for manual review')
         need(managed['module.compute.aws_instance.node']['before']['id']==node and managed['module.ecr.aws_ecr_repository.phase_a']['before']['name']==repo,'Resource mismatch')
         items=images()
         for i in items: print(i['imageDigest'],i.get('imageTags',[]))
         if mode=='plan':return
-        need(input('Delete EVERY listed image, EC2 with local data, and 17 Phase A resources? Type DESTROY PHASE A: ')=='DESTROY PHASE A','Cancelled')
+        need(input('Delete EVERY listed image, EC2 with local data, and all listed Phase A resources including any monitoring logs? Type DESTROY PHASE A: ')=='DESTROY PHASE A','Cancelled')
         pending={i['imageDigest'] for i in items}
         for _ in range(5):
             if not pending:break
