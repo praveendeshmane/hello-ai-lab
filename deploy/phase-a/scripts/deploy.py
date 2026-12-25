@@ -168,5 +168,10 @@ def main():
         print('Deploying',repo+'@'+sha,flush=True)
         send(node,repo+'@'+sha,tmp)
 if __name__=='__main__':
+    if len(sys.argv)>1 and sys.argv[1] in ('deploy','forward','shell','export','plan','destroy'):
+        sys.path.insert(0,str(here.parent/'ops'))
+        import cloud
+        cloud.main()
+        sys.exit(0)
     try:main()
     except Exception as e:sys.exit('Stopped: '+str(e))

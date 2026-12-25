@@ -1,0 +1,32 @@
+spec:
+  template:
+    spec:
+      volumes:
+      - name: certificate
+        secret: {secretName: ext-cert}
+      containers:
+      - name: tls
+        image: nginx:stable-alpine
+        resources:
+          limits: {memory: 64Mi, cpu: 100m}
+          requests: {memory: 16Mi, cpu: 10m}
+        volumeMounts:
+        - {name: certificate, mountPath: /cert, readOnly: true}
+        command: ["/bin/sh","-ec"]
+        args:
+        - |
+          cat >/etc/nginx/conf.d/default.conf <<'CONF'
+          server {
+            listen 8443 ssl;
+            ssl_certificate /cert/tls.crt;
+            ssl_certificate_key /cert/tls.key;
+            access_log off;
+            location / {
+              proxy_pass http://127.0.0.1:8000;
+              proxy_read_timeout 480s;
+              proxy_set_header Host $http_host;
+              proxy_set_header X-Forwarded-Proto https;
+            }
+          }
+          CONF
+          exec nginx -g 'daemon off;'
