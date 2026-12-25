@@ -1,7 +1,9 @@
 # Hello AI • Phase A command runbook
 **Windows 11 · PowerShell · Rancher Desktop · AWS Mumbai · single-node K3s**
 
-The December 25 run ended with destruction reported complete. You can read this guide without running anything. Starting a fresh deployment uses AWS resources again. Never paste this entire file into a terminal. Run one block at a time and stop after any error.
+**Updated 26 December 2026 · AWS OpenAI validation complete.** The latest Terraform run destroyed all 20 managed resources and printed an empty remaining state. No redeployment is needed to review these results. For the recorded provider comparison see section 13. For a read-only cleanup audit see section 15.
+
+The OpenAI test used the existing integration at v1.3.0 (6e0e9ce). The proposed v1.4.0 documentation update records the live validation and cleanup. You can read this guide without running anything. Starting a fresh deployment uses AWS resources again. Never paste this entire file into a terminal. Run one block at a time and stop after any error.
 
 | Where | What to run |
 |---|---|
@@ -10,9 +12,9 @@ The December 25 run ended with destruction reported complete. You can read this 
 | Windows control | API requests, CloudWatch, Locust, backup and cleanup. Use the settings in section 6. |
 | Linux | At the remote dollar prompt. Use sudo -i only where instructed. The root prompt ends in #. |
 
-**Observed results.** 94 regression tests, five layout tests and the guard check passed before the monitoring change. Terraform created 20 resources. Six workloads ran. Eleven application checks passed. CloudWatch recorded five ready messages. The final HTTP readiness trial handled 180 requests with zero failures. Pod replacement and HPA 1 → 2 → 1 succeeded. Five sequential authenticated calls completed, averaging 7.50 s, median 5.59 s, maximum 12.23 s. The downloaded backup matched the SHA-256. The AWS OpenAI call was skipped. The Git release and post-destroy resource inventory were not confirmed in the transcript.
+**Earlier self-hosted run.** 94 regression tests, five layout tests and the guard check passed before the monitoring change. Terraform created 20 resources. Six workloads ran. Eleven application checks passed. CloudWatch recorded five ready messages. The final HTTP readiness trial handled 180 requests with zero failures. Pod replacement and HPA 1 → 2 → 1 succeeded. Five sequential authenticated calls completed, averaging 7.50 s, median 5.59 s, maximum 12.23 s. The downloaded backup matched the SHA-256. The follow-up run validated OpenAI separately. The earlier backup checksum applies only to the earlier archive.
 
-**Guide order** • 1–3 local setup • 4–5 AWS provisioning • 6–7 application and tunnels • 8–10 monitoring, load and TLS • 11–12 recovery and inference • 13 optional OpenAI • 14–15 backup and destruction • 16 Git.
+**Guide order** • 1–3 local setup • 4–5 AWS provisioning • 6–7 application and tunnels • 8–10 monitoring, load and TLS • 11–12 recovery and inference • 13 AWS OpenAI and provider comparison • 14–15 backup and destruction • 16 Git.
 
 ## 1. Install the tools
 
@@ -43,11 +45,11 @@ Docker should show both **Client** and **Server**. If the server is missing, sta
 
 ## 2. Select the integrated checkout and test it
 
-Use your existing repository. The integrated work may still be uncommitted. Keep local changes. For a fresh clone only, first confirm the branch was pushed with the integrated files.
+Use your existing repository. The integrated work may still be uncommitted. Keep local changes. The original self-hosted branch was phase-a/extended. For a fresh clone only, first confirm the branch was pushed with the integrated files.
 
 ```powershell
 # Fresh clone only, skip on the existing laptop
-git clone --branch phase-a/extended https://github.com/praveendeshmane/hello-ai-lab.git D:\AI\hello_ai
+git clone --branch phase-a/openai-integration https://github.com/praveendeshmane/hello-ai-lab.git D:\AI\hello_ai
 ```
 
 ```powershell
@@ -56,7 +58,7 @@ git status --short
 git branch -vv
 git log --oneline -5
 git tag
-if ((git branch --show-current) -ne 'phase-a/extended') { throw "Check your branch and save local changes first" }
+if ((git branch --show-current) -ne 'phase-a/openai-integration') { throw "Check your branch and save local changes first" }
 $required = @('app/config.py','requirements-local.txt','deploy/phase-a/ops/cloud.py',
  'deploy/phase-a/scripts/deploy.py','infra/phase-a/environments/dev/monitoring.tf',
  'infra/phase-a/modules/monitoring/main.tf','deploy/phase-a/tests/test_integration_layout.py')
@@ -128,7 +130,7 @@ $env:LANGCHAIN_TRACING_V2 = "false"
 | OLLAMA_NUM_CTX | Sets the context window to 4,096 tokens. A larger window may use more memory. |
 | OLLAMA_BASE_URL | Tells the Python app where Ollama is running. |
 | POSTGRES_DSN and MONGO_URI | Supply database addresses and login details. Windows uses published ports 5433 and 27018. |
-| OpenAI and tracing flags | Keep optional external model calls and tracing disabled for this walkthrough. |
+| OpenAI and tracing flags | Keep external calls disabled until explicitly testing chat. Leave tracing off. |
 
 These settings apply to this window and programs started from it. Changing them in a different window cannot update an already-running server. To reuse them, save just the block in a private file outside Git, for example `$HOME\hello-ai-local.ps1`. Load your own file with `. "$HOME\hello-ai-local.ps1"` in a new shell if local policy permits. You can always paste the block again instead. The local launcher reads .env first and preserves existing process values.
 
@@ -656,20 +658,196 @@ k3s kubectl describe hpa hello-ai -n hello-ai-a
 k3s kubectl get pods -n hello-ai-a
 ```
 
-## 13. Optional OpenAI call • skipped in the completed AWS run
+## 13. OpenAI and Ollama on AWS
 
-Skip to section 14 to reproduce the session. This is the originally planned test only. It requires a running cluster and a fresh provider credential. Check your account's model availability and spending limit before use. Do not send a key in chat. If you already destroyed AWS, leave this step for a future approved deployment.
+### What passed
 
-**OpenAI**. Optional and billable. The following Linux commands allow outbound TCP 443 to public IPv4 addresses for the whole API pod. This is broader than a provider hostname allowlist. Enter a restricted project key only in a private, unrecorded terminal. Use a supported model in your account. The test sends one synthetic chat prompt. RAG remains on Ollama. Disable access immediately after testing, including after errors. Rotate a key if exposed.
+FastAPI returned `PASS OpenAI gpt-5.1` through the authenticated verification script. The comparison sent three synthetic zero-shot questions to each provider through `POST /api/v1/ai/chat`. All six calls completed. RAG and embeddings continued using Ollama. The test exercised explicit provider selection. Automatic failover was outside its scope.
 
-```bash
-bash features.sh openai gpt-5.1
-python3 verify.py paid
-bash features.sh off
+| AWS result | Ollama · qwen3:1.7b | OpenAI · gpt-5.1 |
+|---|---:|---:|
+| Completed | 3/3 | 3/3 |
+| Mean elapsed time | 6.620 s | 2.604 s |
+| Median elapsed time | 5.973 s | 2.320 s |
+| Total input tokens | 149 | 113 |
+| Total output tokens | 136 | 264 |
+| Combined tokens | 285 | 377 |
+
+The mean difference was 4.016 seconds per question, or 60.66% lower latency for OpenAI in this sample. Ollama ran first. Three prompts per provider cannot establish steady-state capacity, answer quality or reliable tail latency. Tokenizers and answer lengths differ.
+
+**Estimated API cost for these three OpenAI calls** was $0.00278125 using the [GPT-5.1 reference rates](https://developers.openai.com/api/docs/models/gpt-5.1) used for this run. The calculation is `(113 × $1.25 + 264 × $10) / 1,000,000` assuming uncached input. Excludes smoke tests, local calls and AWS costs. Verify current rates before a rerun.
+
+### Local baseline before AWS provisioning
+
+The earlier local CSV contained one RAG explanation per model. Qwen took 7.515 s with 50 input and 51 output tokens. GPT-5.1 took 3.652 s with 37 input and 115 output tokens. These single requests are separate from the three-question AWS averages.
+
+For a future run, start the local services in section 3. Stop the old FastAPI process. In Windows 1 enter a private key at the masked prompt. Restarting the application is necessary to pick up the changed environment. Stop with Ctrl+C when finished. The cleanup block removes the temporary key from that process.
+
+```powershell
+$env:ENABLE_OPENAI = "true"
+$env:OPENAI_MODEL = "gpt-5.1"
+$secureKey = Read-Host "OpenAI project key" -AsSecureString
+try {
+    $env:OPENAI_API_KEY = ([Net.NetworkCredential]::new("",$secureKey).Password).Trim()
+    python scripts/local.py
+} finally {
+    Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+    Remove-Variable secureKey -ErrorAction SilentlyContinue
+    $env:ENABLE_OPENAI = "false"
+}
 ```
 
+In Windows 2 run from the project root. This makes one billable OpenAI request. UTF-8 preserves punctuation in the CSV.
 
-If the test fails, still run `bash features.sh off`. Check that ext-openai and ext-external are absent. This test covers the chat endpoint only.
+```powershell
+$rows = foreach ($provider in 'ollama','openai') {
+    $body = @{provider=$provider;mode='zero_shot';question='Explain Retrieval Augmented Generation in exactly three sentences.'} | ConvertTo-Json
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $r = Invoke-RestMethod 'http://127.0.0.1:8000/api/v1/ai/chat' -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 180 -ErrorAction Stop
+    $timer.Stop()
+    if ($r.provider -ne $provider -or !$r.answer) { throw "Unexpected provider or empty response" }
+    [PSCustomObject]@{Provider=$r.provider;Model=$r.model;ModelCalls=$r.model_calls;InputTokens=$r.input_tokens;OutputTokens=$r.output_tokens;LatencyMs=$r.latency_ms;TotalSeconds=$timer.Elapsed.TotalSeconds;Answer=$r.answer}
+}
+New-Item -ItemType Directory -Force benchmarks/results | Out-Null
+$rows | Export-Csv "benchmarks/results/providers_$(Get-Date -Format yyyyMMdd_HHmmss).csv" -NoTypeInformation -Encoding UTF8
+$rows | Format-List
+```
+
+### Activate the provider on a running AWS lab
+
+Only for a future deployment after section 6. Linux root in the EC2 Session Manager terminal. Use a restricted project key in a private session. Never paste it at a normal shell prompt or into chat. The activation script adds the ext-openai Secret and permits outbound public HTTPS for the API pod through ext-external. This policy is broader than just the OpenAI hostname. Keep the test window short.
+
+```bash
+cd /var/lib/hello-extended
+bash features.sh openai gpt-5.1
+```
+
+At the hidden key prompt paste the raw key once and press Enter. Nothing echoes. Wait for the rollout before continuing. Check names and presence only.
+
+```bash
+k3s kubectl -n hello-ai-a rollout status deploy/hello-ai --timeout=420s
+k3s kubectl -n hello-ai-a get secret ext-openai -o name
+k3s kubectl -n hello-ai-a get networkpolicy ext-external
+k3s kubectl -n hello-ai-a exec deploy/hello-ai -c api -- python -c '
+import os
+k=os.getenv("OPENAI_API_KEY","")
+print("Enabled",os.getenv("ENABLE_OPENAI"),"Model",os.getenv("OPENAI_MODEL"))
+print("Key present",bool(k),"Contains whitespace",any(c.isspace() for c in k))
+'
+python3 verify.py paid
+```
+
+Expected output is `PASS OpenAI gpt-5.1`. The last command makes one billable request. If it fails, use the diagnostic table below and disable access before leaving the session.
+
+| Symptom encountered | Diagnosis and next action |
+|---|---|
+| No journal entries, missing K3s and port 18080 refused | Verify the correct EC2 instance. Check that the installer was pasted at the remote prompt and produced a successful archive checksum before watching logs. |
+| API returns 503 | Inspect the provider error class with the command below. A 503 alone does not identify the cause. |
+| Unauthenticated /v1/models returns 401 | The pod reached the API. This check does not validate the application key. |
+| Authenticated SDK returned 401 invalid_api_key | The key supplied to the pod was rejected. Disable access, verify the intended project credential, reactivate via the masked prompt and rerun verification. The subsequent smoke test passed. |
+
+```bash
+k3s kubectl logs deploy/hello-ai -n hello-ai-a -c api --since=10m | grep -E 'error_type|503'
+k3s kubectl -n hello-ai-a exec deploy/hello-ai -c api -- python -c '
+import urllib.request,urllib.error
+try:
+    print(urllib.request.urlopen("https://api.openai.com/v1/models",timeout=15).status)
+except urllib.error.HTTPError as e:
+    print("Unauthenticated HTTP status",e.code)
+'
+```
+
+### Reproduce the six-request benchmark
+
+Linux root in the same directory. This sends three additional billable OpenAI requests. The verifier reads the application key internally. Only synthetic questions should be used. This repeat saves a timestamped JSON file to avoid overwriting earlier results.
+
+```bash
+python3 - <<'PY'
+import json,statistics,time
+from verify import call
+questions=[
+ "Explain Retrieval Augmented Generation in exactly three sentences.",
+ "Explain Kubernetes in exactly two sentences.",
+ "What is the difference between embeddings and vector databases? Answer in three sentences."
+]
+rows=[]
+for provider in ("ollama","openai"):
+    for q in questions:
+        t=time.monotonic()
+        try:
+            r=call("/api/v1/ai/chat",dict(provider=provider,mode="zero_shot",question=q))
+            if r["provider"]!=provider or not r["answer"].strip():
+                raise ValueError("Unexpected provider or answer")
+            row={k:r.get(k) for k in ("provider","model","answer","model_calls","input_tokens","output_tokens","latency_ms")}
+            row.update(question=q,total_seconds=round(time.monotonic()-t,3))
+            rows.append(row)
+        except Exception as exc:
+            print(provider,"FAILED",type(exc).__name__)
+path="aws_provider_comparison_"+str(int(time.time()))+".json"
+with open(path,"x",encoding="utf-8") as f:
+    json.dump(rows,f,indent=2)
+print(path)
+for provider in ("ollama","openai"):
+    group=[r for r in rows if r["provider"]==provider]
+    times=[r["total_seconds"] for r in group]
+    print(provider,len(group),"of 3 completed")
+    if times:
+        print("Mean and median seconds",statistics.mean(times),statistics.median(times))
+        for key in ("input_tokens","output_tokens"):
+            vals=[r[key] for r in group]
+            print(key,sum(vals) if None not in vals else "unreported")
+if len(rows)!=6:
+    raise SystemExit("Incomplete comparison")
+PY
+```
+
+The original run used `aws_provider_comparison.json`. Before destruction copy the JSON from a private terminal into a local UTF-8 file under benchmarks/results and compare the checksum. The database backup excludes this file. A local copy of the full AWS report was not confirmed. The summary above preserves the supplied figures.
+
+```bash
+ls -lt aws_provider_comparison*.json
+report=$(ls -t aws_provider_comparison*.json | head -1)
+sha256sum "$report"
+cat "$report"
+```
+
+For a byte-exact manual transfer, run `base64 -w0 "$report"; echo` on Linux. Copy only the encoded output. On Windows, paste the following block into the terminal first. At the first prompt paste the encoded line. At the second prompt enter the hash. Keep the clipboard private.
+
+```powershell
+$encoded = Read-Host "Paste the single base64 line here"
+$expected = (Read-Host "Benchmark SHA256").Trim()
+$dest = Join-Path $HOME "aws_provider_comparison_$(Get-Date -Format yyyyMMdd_HHmmss).json"
+[IO.File]::WriteAllBytes($dest,[Convert]::FromBase64String($encoded))
+if ((Get-FileHash $dest).Hash -ne $expected) { throw "Benchmark checksum mismatch" }
+Get-Content $dest -Raw | ConvertFrom-Json | Group-Object provider | Select-Object Name,Count
+```
+
+### Disable and test provider isolation
+
+Recommended before teardown. The transcript confirms infrastructure destruction but does not establish that these separate checks ran. After a failed test also execute the off command. Remove or revoke the dedicated project key at the provider if it is no longer needed. Deleting a Kubernetes Secret does not revoke the provider credential.
+
+```bash
+bash features.sh off
+k3s kubectl -n hello-ai-a get secret ext-openai --ignore-not-found -o name
+k3s kubectl -n hello-ai-a get networkpolicy ext-external --ignore-not-found -o name
+k3s kubectl -n hello-ai-a exec deploy/hello-ai -c api -- python -c '
+import os
+assert os.getenv("ENABLE_OPENAI")=="false" and not os.getenv("OPENAI_API_KEY")
+print("Provider disabled and key absent")
+'
+```
+
+Both name lookups should return nothing. Stop if any check fails. Then verify that an OpenAI request receives 403 and explicit Ollama selection still succeeds.
+
+```bash
+python3 - <<'PY'
+from verify import call
+body=dict(mode="zero_shot",question="Say hello.")
+call("/api/v1/ai/chat",dict(body,provider="openai"),code=403)
+r=call("/api/v1/ai/chat",dict(body,provider="ollama"))
+assert r["provider"]=="ollama" and r["answer"]
+print("PASS disabled provider rejected and Ollama available")
+PY
+```
 
 ## 14. Final backup and restore drill
 
@@ -745,7 +923,32 @@ foreach ($v in $volumes) { if ($v) { aws ec2 describe-volumes --filters "Name=vo
 
 Expect empty managed state, instance terminated or absent, RepositoryNotFoundException, and no matching lab alarm, log group, VPC or volumes. Authorization errors do not establish deletion. Review billing again later. Shared OIDC and earlier CI roles may exist outside this state.
 
-## 16. Git review and handoff • completion unconfirmed
+### Recorded final teardown and separate CI role
+
+The final run returned the following output.
+
+```text
+Apply complete! Resources: 0 added, 0 changed, 20 destroyed.
+Remaining Terraform state:
+If configured, remove the separate CI role as documented.
+```
+
+Terraform reported an empty state. This scope excludes the optional GitHub publishing role created by CI_role.py. The post-teardown IAM check returned `NoSuchEntity` for `hello-ai-dev-phase-a-ci` in the queried account. No further deletion was required for this role. The result does not establish whether the role was ever created. Leave the shared GitHub OIDC provider in place.
+
+For a future audit, verify the account and check the role in Windows PowerShell.
+
+```powershell
+aws sts get-caller-identity --profile hello-ai
+aws iam get-role --profile hello-ai --role-name hello-ai-dev-phase-a-ci --query "Role.{Name:RoleName,Tags:Tags,LastUsed:RoleLastUsed}"
+```
+
+NoSuchEntity means this role is absent in the selected account. AccessDenied leaves the question open. If still needed for publishing, leave it in place. Only to retire this dedicated role, disable the GitHub PHASE_A_PUBLISH variable, verify the owner tag HelloAI-A17 and check the account and role name in the script. The command below requires a typed confirmation. Keep the shared GitHub OIDC provider.
+
+```powershell
+python deploy/phase-a/ops/CI_role.py remove
+```
+
+## 16. Git review and handoff • v1.4.0 proposed
 
 Windows from D:\AI\hello_ai. Review all new files including the final Locust change and Terraform monitoring. Leave personal notes, backups, .env, tfvars, plans and state out of Git.
 
@@ -759,8 +962,7 @@ python -m unittest discover -s tests
 python deploy/phase-a/tests/test_guard.py
 python deploy/phase-a/tests/test_integration_layout.py
 python -m pip check
-git add -- .env.example .github/workflows/phase-a.yml README.md app/config.py requirements-local.txt scripts/local.py scripts/load_testing/ deploy/phase-a/ docs/phase-a/ infra/phase-a/environments/dev/monitoring.tf infra/phase-a/modules/monitoring/main.tf
-if (Test-Path .gitattributes) { git add -- .gitattributes }
+git add -- docs/phase-a/commands.md
 git diff --cached --stat
 git diff --cached --check
 git diff --cached --name-only | Select-String '(^|/)\.env$|\.tfstate|\.tfvars$|\.tfplan$|\.pem$|\.key$|\.tgz$'
@@ -770,8 +972,8 @@ git diff --cached
 Only if the tests and staged review pass, and you intend to publish the remaining changes, use the following commands. Skip the commit if the changes are already committed.
 
 ```powershell
-git commit -m "Phase A: integrate monitoring, private TLS, autoscaling and deployment checks"
-git push origin phase-a/extended
+git commit -m "Document Phase A OpenAI validation, provider comparison and teardown"
+git push origin phase-a/openai-integration
 ```
 
-Check the branch test job before opening a pull request into main. Publishing to ECR and merging a release are separate decisions.
+Verify the workflow includes phase-a/openai-integration before relying on a branch check. The earlier test filter included phase-a/extended. Run local tests and review the pull request into main. Publishing to ECR and merging a release are separate decisions.
