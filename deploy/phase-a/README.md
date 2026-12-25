@@ -1,3 +1,9 @@
+## Phase A on AWS
+
+Start with [local setup](../../docs/phase-a/local.md), then [AWS provisioning](../../docs/phase-a/aws.md) and the [deployment and recovery guide](../../docs/phase-a/operations.md). See the [network diagrams](../../docs/phase-a/Phase_A_Architecture.md) for the base topology.
+
+Install both requirements files from the repository root. Launch locally with `python scripts/local.py`. For the integrated AWS deployment use `python deploy/phase-a/scripts/deploy.py deploy` after provisioning. Use this guide for monitoring, TLS, access keys and cleanup. Older commands below describe the original deployment.
+
 # Phase A | Self-hosted RAG
 Start at the repository root. The AWS lab has been retired. This source organization change does not provision a replacement.
 

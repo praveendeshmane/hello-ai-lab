@@ -1,3 +1,9 @@
+## Phase A on AWS
+
+Start with [local setup](docs/phase-a/local.md), then [AWS provisioning](docs/phase-a/aws.md) and the [deployment and recovery guide](docs/phase-a/operations.md). See the [network diagrams](docs/phase-a/Phase_A_Architecture.md) for the base topology.
+
+Install both requirements files from the repository root. Launch locally with `python scripts/local.py`. For the integrated AWS deployment use `python deploy/phase-a/scripts/deploy.py deploy` after provisioning. Use this guide for monitoring, TLS, access keys and cleanup. Older commands below describe the original deployment.
+
 # Hello AI – Day 1
 Personal interview practice project; not affiliated with Recursive AI.
 Python 3.12, FastAPI, Pydantic, HTTP and automated tests.
