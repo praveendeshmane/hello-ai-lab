@@ -1,9 +1,10 @@
 """Bounded, single-corpus Bedrock lab. No import-time network activity."""
 import hashlib,json,math,os,re,time,uuid
 from pathlib import Path
-REGION='ap-south-1'
-MODEL='openai.gpt-oss-20b-1:0'
-EMBED='amazon.titan-embed-text-v2:0'
+if __package__:
+    from .settings import REGION, MODEL, EMBED, diagnostic, request, estimate
+else:
+    from settings import REGION, MODEL, EMBED, diagnostic, request, estimate
 DOCS=json.loads(Path(__file__).with_name('aurora.json').read_text(encoding='utf-8'))
 UNKNOWN="I don't know based on the provided documents."
 INDEX=hashlib.sha256(json.dumps([DOCS,EMBED,512]).encode()).hexdigest()
@@ -11,7 +12,7 @@ def client(service,profile=None,region=REGION):
     import boto3
     from botocore.config import Config
     session=boto3.Session(profile_name=profile,region_name=region)
-    return session.client(service,config=Config(connect_timeout=6,read_timeout=100 if service=='lambda' else 22,retries={'total_max_attempts':1}))
+    return session.client(service,config=Config(connect_timeout=2,read_timeout=160 if service=='lambda' else 10,retries={'total_max_attempts':1}))
 def unit(v):
     if len(v)!=512 or not all(math.isfinite(x) for x in v):raise ValueError('Bad vector')
     n=math.sqrt(sum(x*x for x in v))
@@ -21,7 +22,7 @@ def elapsed(t):return round((time.perf_counter()-t)*1000,2)
 class Bedrock:
     def __init__(self,api):self.api=api
     def embed(self,text):
-        res=self.api.invoke_model(modelId=EMBED,contentType='application/json',accept='application/json',
+        res=request(self.api.invoke_model,modelId=EMBED,contentType='application/json',accept='application/json',
             body=json.dumps(dict(inputText=text,dimensions=512,normalize=True)))
         data=json.loads(res['body'].read())
         return unit(data['embedding']),data['inputTextTokenCount']
@@ -31,10 +32,10 @@ class Bedrock:
         arn=os.getenv('PHASE_B_GUARDRAIL_ARN')
         if arn:
             ver=os.environ['PHASE_B_GUARDRAIL_VERSION']
-            if not re.fullmatch('arn:aws:bedrock:ap-south-1:[0-9]{12}:guardrail/[a-z0-9]+',arn) or not re.fullmatch('[1-9][0-9]*',ver):
+            if not re.fullmatch(f'arn:aws:bedrock:{REGION}:[0-9]{{12}}:guardrail/[a-z0-9]+',arn) or not re.fullmatch('[1-9][0-9]*',ver):
                 raise ValueError('Invalid guardrail settings')
             args['guardrailConfig']=dict(guardrailIdentifier=arn,guardrailVersion=ver)
-        result=self.api.converse(**args)
+        result=request(self.api.converse,**args)
         usage=result['usage']
         if result['stopReason'] in ('guardrail_intervened','content_filtered'):
             return 'Response blocked.',usage,'blocked'
@@ -101,6 +102,7 @@ class Lab:
             state='review'
         out.update(answer=a,status=state,model=MODEL,model_calls=1,input_tokens=u.get('inputTokens'),output_tokens=u.get('outputTokens'),generation_ms=elapsed(t))
         uid=uuid.uuid4().hex
+        out['estimated_usd']=estimate((out['input_tokens'],out['output_tokens'],tokens)) if self.mode!='offline' else None
         meta={k:v for k,v in out.items() if k not in ('sources','answer')}
         meta.update(timestamp=int(time.time()),operation=op)
         self.store.put('H#'+uid,meta)
@@ -111,13 +113,12 @@ def safe(lab,event):
         return {'error':'seed_required' if type(err)==LookupError else 'invalid_response'}
     except ValueError:return {'error':'invalid_input_or_configuration'}
     except Exception as err:
-        code=getattr(err,'response',{}).get('Error',{}).get('Code',type(err).__name__)
-        return {'error':str(code)[:80] if re.fullmatch('[a-zA-Z0-9_.-]+',str(code)) else 'provider_error'}
+        return diagnostic(err)
 _lab=None
 def handler(event,context):
     global _lab
     if _lab is None:
         _lab=Lab(Bedrock(client('bedrock-runtime')),Store(client('dynamodb'),os.environ['TABLE']),'lambda')
     res=safe(_lab,event)
-    print(json.dumps({k:res[k] for k in ('status','error','input_tokens','output_tokens','embedding_tokens','generation_ms','retrieval_ms') if k in res}))
+    print(json.dumps({k:res[k] for k in ('status','error','request_id','hint','http_status','input_tokens','output_tokens','embedding_tokens','generation_ms','retrieval_ms') if k in res}))
     return res

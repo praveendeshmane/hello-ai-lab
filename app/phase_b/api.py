@@ -1,6 +1,6 @@
 """Separate FastAPI entrypoint preserves the existing Phase A API."""
 import json,os
-from typing import Literal
+from .settings import diagnostic,MODEL
 from fastapi import FastAPI,HTTPException
 from pydantic import BaseModel,Field
 from .engine import Lab,Store,Bedrock,client,safe,REGION
@@ -24,15 +24,18 @@ def build(mode):
             def remote(e):
                 result=fn.invoke(FunctionName=f'arn:aws:lambda:{REGION}:{account}:function:{NAME}',Payload=json.dumps(e).encode())
                 if result.get('FunctionError'):return dict(error='lambda_failed')
-                return json.loads(result['Payload'].read())
+                data=json.loads(result['Payload'].read())
+                if data.get('model',MODEL)!=MODEL or data.get('region',REGION)!=REGION:
+                    return dict(error='deployment_configuration_mismatch')
+                return data
             return remote
         lab=Lab(Bedrock(client('bedrock-runtime',profile)),Store(),mode)
     return lambda e:safe(lab,e)
 invoke=build(MODE)
 def call(op,**kw):
     try:r=invoke(dict(op=op,**kw))
-    except Exception as e:raise HTTPException(503,type(e).__name__) from None
-    if 'error' in r:raise HTTPException({'seed_required':409,'invalid_input_or_configuration':422}.get(r['error'],503),r['error'])
+    except Exception as e:raise HTTPException(503,diagnostic(e)) from None
+    if 'error' in r:raise HTTPException({'seed_required':409,'invalid_input_or_configuration':422}.get(r['error'],503),r)
     return r
 @app.get('/health/live')
 def health():return dict(mode=MODE,alive=True)

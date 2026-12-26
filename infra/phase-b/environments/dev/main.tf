@@ -7,6 +7,24 @@ terraform {
     }
   }
 }
+variable "region" {
+  type = string
+  validation {
+    condition     = contains(["ap-south-1", "us-east-1"], var.region)
+    error_message = "Choose ap-south-1 or us-east-1."
+  }
+}
+variable "model" {
+  type = string
+  validation {
+    condition     = contains(["qwen.qwen3-32b-v1:0", "amazon.nova-micro-v1:0", "amazon.nova-lite-v1:0"], var.model)
+    error_message = "Unsupported model."
+  }
+}
+variable "rates" {
+  type    = map(string)
+  default = {}
+}
 variable "account" {
   type = string
 }
@@ -19,7 +37,7 @@ variable "guardrail_version" {
   default = ""
 }
 provider "aws" {
-  region              = "ap-south-1"
+  region              = var.region
   allowed_account_ids = [var.account]
   default_tags {
     tags = { Project = "hello-ai", Phase = "B", Environment = "dev" }
@@ -27,7 +45,7 @@ provider "aws" {
 }
 locals {
   name    = "hello-ai-phase-b-dev"
-  runtime = "arn:aws:bedrock:ap-south-1::foundation-model/"
+  runtime = "arn:aws:bedrock:${var.region}::foundation-model/"
   guarded = var.guardrail_arn != ""
 }
 resource "aws_dynamodb_table" "lab" {
@@ -62,7 +80,7 @@ resource "aws_iam_role_policy" "lab" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = concat([
-      { Effect = "Allow", Action = ["bedrock:InvokeModel"], Resource = ["${local.runtime}openai.gpt-oss-20b-1:0", "${local.runtime}amazon.titan-embed-text-v2:0"] },
+      { Effect = "Allow", Action = ["bedrock:InvokeModel"], Resource = ["${local.runtime}${var.model}", "${local.runtime}amazon.titan-embed-text-v2:0"] },
       { Effect = "Allow", Action = ["dynamodb:GetItem", "dynamodb:PutItem"], Resource = [aws_dynamodb_table.lab.arn] },
       { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["${aws_cloudwatch_log_group.lab.arn}:*"] }
     ], local.guarded ? [{ Effect = "Allow", Action = ["bedrock:ApplyGuardrail"], Resource = [var.guardrail_arn] }] : [])
@@ -76,10 +94,15 @@ resource "aws_lambda_function" "lab" {
   filename         = "runtime.zip"
   source_code_hash = filebase64sha256("runtime.zip")
   memory_size      = 256
-  timeout          = 85
+  timeout          = 150
   depends_on       = [aws_iam_role_policy.lab]
   environment {
     variables = {
+      PHASE_B_REGION            = var.region
+      PHASE_B_MODEL             = var.model
+      PHASE_B_INPUT_USD_M       = lookup(var.rates, "PHASE_B_INPUT_USD_M", "")
+      PHASE_B_OUTPUT_USD_M      = lookup(var.rates, "PHASE_B_OUTPUT_USD_M", "")
+      PHASE_B_EMBED_USD_M       = lookup(var.rates, "PHASE_B_EMBED_USD_M", "")
       TABLE                     = aws_dynamodb_table.lab.name
       PHASE_B_GUARDRAIL_ARN     = var.guardrail_arn
       PHASE_B_GUARDRAIL_VERSION = var.guardrail_version
@@ -87,8 +110,12 @@ resource "aws_lambda_function" "lab" {
   }
   lifecycle {
     precondition {
-      condition     = local.guarded ? (can(regex("^arn:aws:bedrock:ap-south-1:${var.account}:guardrail/[a-z0-9]+$", var.guardrail_arn)) && can(regex("^[1-9][0-9]*$", var.guardrail_version))) : var.guardrail_version == ""
-      error_message = "Use an existing Mumbai guardrail ARN from this account and a numeric version, or leave both empty."
+      condition     = var.region == "us-east-1" || var.model == "qwen.qwen3-32b-v1:0"
+      error_message = "This lab only supports Nova in us-east-1."
+    }
+    precondition {
+      condition     = local.guarded ? (can(regex("^arn:aws:bedrock:${var.region}:${var.account}:guardrail/[a-z0-9]+$", var.guardrail_arn)) && can(regex("^[1-9][0-9]*$", var.guardrail_version))) : var.guardrail_version == ""
+      error_message = "Use an existing same-region guardrail ARN from this account and a numeric version, or leave both empty."
     }
   }
 }

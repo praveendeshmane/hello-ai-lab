@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from app.phase_b.engine import client,REGION,MODEL,EMBED,Bedrock,INDEX
+from app.phase_b.settings import diagnostic,estimate,RATE_KEYS
 DEV=ROOT/'infra/phase-b/environments/dev'
 OUT=ROOT/'benchmarks/results'
 PROFILE=os.getenv('AWS_PROFILE','hello-ai')
@@ -16,15 +17,17 @@ def tf(*args,capture=False):
     if capture:return r.stdout.decode('utf-8-sig')
 def package():
     with zipfile.ZipFile(DEV/'runtime.zip','w') as z:
-        for n in ('engine.py','aurora.json'):
+        for n in ('engine.py','settings.py','aurora.json'):
             z.writestr(zipfile.ZipInfo(n),(ROOT/'app/phase_b'/n).read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
 def target():
+    need(os.getenv('AWS_REGION',REGION)==REGION,'Set AWS_REGION to match PHASE_B_REGION')
+    estimate((0,0,0))
     account=os.getenv('HELLO_ACCOUNT','')
     need(re.fullmatch('[0-9]{12}',account),'Set HELLO_ACCOUNT to your expected 12-digit account')
     need(not any(k in os.environ for k in ['AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','AWS_SESSION_TOKEN','AWS_WEB_IDENTITY_TOKEN_FILE']),'Use a fresh terminal with AWS_PROFILE only to avoid mixed credentials')
     who=client('sts',PROFILE).get_caller_identity()
     need(who['Account']==account,'Account mismatch')
-    os.environ.update(AWS_PROFILE=PROFILE,AWS_REGION=REGION,AWS_DEFAULT_REGION=REGION,TF_VAR_account=account)
+    os.environ.update(AWS_PROFILE=PROFILE,AWS_REGION=REGION,AWS_DEFAULT_REGION=REGION,TF_VAR_account=account,TF_VAR_region=REGION,TF_VAR_model=MODEL,TF_VAR_rates=json.dumps({k:os.getenv(k,"") for k in RATE_KEYS}))
     print(account,REGION,NAME,flush=True)
     return account
 def preflight():
@@ -36,22 +39,25 @@ def preflight():
         if hasattr(aws,'get_foundation_model_availability'):
             try:
                 status=aws.get_foundation_model_availability(modelId=model)
-                print({k:status.get(k) for k in ('authorizationStatus','regionAvailability','entitlementAvailability')})
-            except Exception as e:print('Availability lookup failed:',type(e).__name__)
+                print({k:status.get(k) for k in ('authorizationStatus','regionAvailability','entitlementAvailability','agreementAvailability')})
+            except Exception as e:print('Availability lookup failed:',diagnostic(e))
     print('Catalog only. Run probe to verify real access.')
 def stamp(account):
-    return OUT/('phase_b_probe_'+account+'.json')
+    return OUT/('phase_b_probe_'+account+'_'+REGION+'.json')
 def probe(account):
+    stamp(account).unlink(missing_ok=True)
     preflight()
-    need(input('Review provider terms and costs. Type PROBE for one embedding and one generation: ')=='PROBE','Cancelled')
+    need(input('Review provider terms and costs. Type PROBE for one embedding and one generation (transient retries possible): ')=='PROBE','Cancelled')
     model=Bedrock(client('bedrock-runtime',PROFILE))
+    print('Testing',EMBED)
     vector,n=model.embed('Synthetic lab heartbeat')
     print('Titan dimensions',len(vector),'tokens',n)
+    print('Testing',MODEL)
     answer,u,state=model.generate('Reply with the single word Hello.')
     need(state=='generated' and answer,'Model did not return usable text')
-    print('GPT-OSS',state,u)
+    print(MODEL,state,u,'Estimated USD',estimate((u.get('inputTokens'),u.get('outputTokens'),n)))
     OUT.mkdir(parents=True,exist_ok=True)
-    stamp(account).write_text(json.dumps([MODEL,EMBED,INDEX,time.time()]))
+    stamp(account).write_text(json.dumps([MODEL,EMBED,INDEX,time.time(),os.getenv('PHASE_B_GUARDRAIL_ARN'),os.getenv('PHASE_B_GUARDRAIL_VERSION')]))
 def check_plan(plan,destroy):
     changes=[x for x in plan.get('resource_changes',[]) if x['mode']=='managed' and x['change']['actions']!=['no-op']]
     actual={x['address'] for x in changes}
@@ -67,16 +73,28 @@ def provision(action,account):
     destroy=action=='destroy'
     if not destroy:
         need(stamp(account).exists(),'Run probe before planning')
-        m,e,v,t=json.loads(stamp(account).read_text())
-        need([m,e,v]==[MODEL,EMBED,INDEX] and 0<=time.time()-t<86400,'Repeat probe')
+        m,e,v,t,arn,ver=json.loads(stamp(account).read_text())
+        need((arn,ver)==(os.getenv("PHASE_B_GUARDRAIL_ARN"),os.getenv("PHASE_B_GUARDRAIL_VERSION")) and [m,e,v]==[MODEL,EMBED,INDEX] and 0<=time.time()-t<86400,'Repeat probe')
+    for field in ('ARN','VERSION'):
+        need(os.getenv('TF_VAR_guardrail_'+field.lower(),'')==os.getenv('PHASE_B_GUARDRAIL_'+field,''),'Guardrail settings must match')
     package()
     tf('init','-input=false')
     tf('validate')
     need(tf('workspace','show',capture=True).strip()=='default','Expected default workspace')
+    state=DEV/'terraform.tfstate'
+    if state.exists():
+        for resource in json.loads(state.read_text(encoding='utf-8-sig')).get('resources',[]):
+            for instance in resource.get('instances',[]):
+                attrs=instance.get('attributes',{})
+                arn=attrs.get('arn') or ''
+                if arn.startswith('arn:aws:'):
+                    parts=arn.split(':')
+                    need(parts[3] in ('',REGION) and parts[4]==account,'State region/account mismatch')
     name='remove.tfplan' if destroy else 'create.tfplan'
     tf('plan','-input=false','-out='+name,*(['-destroy'] if destroy else []))
     plan=json.loads(tf('show','-json',name,capture=True))
     need(plan['variables']['account']['value']==account,'Wrong Terraform account')
+    need(all(plan['variables'][k]['value']==v for k,v in [('model',MODEL),('region',REGION)]),'Unexpected model or region')
     count=check_plan(plan,destroy)
     print('Target changes:',count)
     if not count or action=='plan':return
@@ -91,9 +109,9 @@ def evaluate(mode):
     need(mode=='offline' or input('Billable benchmark. Type EVAL: ')=='EVAL','Cancelled')
     def req(op,**kw):
         r=invoke(dict(op=op,**kw))
-        need('error' not in r,'Request failed: '+str(r.get('error')))
+        need('error' not in r,'Request failed: '+str(r))
         return r
-    print(req('seed'))
+    seed=req('seed');print(seed)
     cases=[
       ('threshold','What is the heartbeat alert threshold?',[(1,r'\b12\s+(?:consecutive\s+)?minutes?\b')]),
       ('frequency','How often are vehicle heartbeats checked?',[(1,r'\b2\s+minutes?\b')]),
@@ -126,13 +144,20 @@ def evaluate(mode):
         for row in rows:
             if row['answer'].lstrip().startswith(('=','+','-','@')):row['answer']="'"+row['answer']
             w.writerow(row)
+    if mode!='offline':
+        counts=[sum(row[k] for row in rows) for k in ('input_tokens','output_tokens','embedding_tokens')]
+        counts[2]+=seed['embedding_tokens']
+        print('Input, output, embedding tokens',counts,'Estimated USD',estimate(counts))
     print('Median seconds',statistics.median(r['wall_s'] for r in rows),path)
     need(all(r['result']=='PASS' for r in rows),'Review results')
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('action',choices=['check','probe','validate','plan','deploy','destroy','serve','eval','status','smoke','logs','compare','export'])
+    p.add_argument('action',choices=['config','check','probe','validate','plan','deploy','destroy','serve','eval','status','smoke','logs','compare','export'])
     p.add_argument('--mode',choices=['offline','direct','lambda'],default='offline')
     a=p.parse_args();op=a.action
+    if op=='config':
+        print(REGION,MODEL,EMBED,'Budget estimate enabled:',estimate((0,0,0)) is not None)
+        return
     if op=='validate':
         package();tf('init','-backend=false','-input=false');tf('validate');return
     if op in ('serve','eval','status','compare'):
@@ -156,10 +181,11 @@ def main():
             rows=[]
             for q in ['Explain Retrieval Augmented Generation in exactly three sentences.','Explain Kubernetes in exactly two sentences.','What is the difference between embeddings and vector databases? Answer in three sentences.']:
                 t=time.monotonic();r=invoke(dict(op='chat',question=q))
-                need(r.get('status')=='generated','Review error or guardrail')
+                need(r.get('status')=='generated',str(r) if 'error' in r else 'Review guardrail')
                 rows.append(dict(r,question=q,total_seconds=round(time.monotonic()-t,3)))
                 path.write_text(json.dumps(rows,indent=2),encoding='utf-8')
             print('Mean and median seconds:',statistics.mean(x['total_seconds'] for x in rows),statistics.median(x['total_seconds'] for x in rows))
+            print('Estimated USD',estimate((sum(x['input_tokens'] for x in rows),sum(x['output_tokens'] for x in rows),0)))
             print('Tokens:',sum(x['input_tokens'] for x in rows),sum(x['output_tokens'] for x in rows),path)
         return
     account=target()
@@ -188,5 +214,5 @@ def main():
 if __name__=='__main__':
     try:main()
     except Exception as e:
-        print('Stopped:',type(e).__name__,getattr(e,'response',{}).get('Error',{}).get('Code',''))
+        print('Stopped:',diagnostic(e))
         sys.exit(1)
